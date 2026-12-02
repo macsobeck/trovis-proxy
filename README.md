@@ -228,6 +228,7 @@ TROVIS-VIEW allows another read.
 
 The project code is licensed under the [GNU General Public License, version 2 only](LICENSE)
 (`GPL-2.0-only`).
+See the [license notice](LICENSE-NOTICE.md) for a summary of the terms.
 See the [license review](docs/licenses.md) for dependencies and reference materials.
 
 ## Development assistance

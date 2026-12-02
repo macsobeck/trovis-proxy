@@ -242,6 +242,7 @@ weiteren Auslesevorgang.
 
 Der Projektcode steht unter der [GNU General Public License, ausschließlich Version 2](LICENSE)
 (`GPL-2.0-only`).
+Der [Lizenzhinweis](LICENSE-NOTICE.md) fasst die Bedingungen zusammen.
 Hinweise zu Abhängigkeiten und Referenzmaterial stehen in der [Lizenzübersicht](docs/licenses.md).
 
 ## Entwicklungsunterstützung
