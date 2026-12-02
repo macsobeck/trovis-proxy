@@ -1,5 +1,8 @@
 # License Review
 
+The project code is licensed under the [GNU General Public License, version 2 only](../LICENSE)
+(`GPL-2.0-only`).
+
 Research used the following repositories at pinned revisions:
 
 | Project | Revision | License | Use in this repository |
@@ -9,18 +12,17 @@ Research used the following repositories at pinned revisions:
 | `modbus-connection` | `28ebad9` | Apache-2.0 | Optional live dependency and architecture reference. |
 | Pydantic | runtime dependency | MIT | Validation and serialization. |
 
-The Phase-1 implementation was written for this repository; no third-party
-source file was vendored or copied. Source locations are cited in documentation
-and matrix metadata. Installing the optional `live` extra downloads the
-dependencies under their own licenses; distributions must retain their license
-and notice files as required.
+The Phase-1 implementation was written for this repository. Source locations
+are cited in documentation and matrix metadata. Dependencies carry their own
+licenses and notices.
 
-Official SAMSON manuals and the local TROVIS-VIEW exports are reference
-material, not project code. They remain under their respective rights and are
-not relicensed by the project's Apache-2.0 metadata. Before public distribution,
-confirm that the locally supplied PDF and `.tro_55xx` may be redistributed;
-otherwise keep them out of release artifacts and publish only derived facts
-that are permitted to be shared.
+The optional `live` extra installs Apache-2.0-licensed `modbus-connection`
+separately for the research CLI. The standard wheel and proxy container ship
+without that library. GPL-2.0-only and Apache-2.0 are incompatible for
+distribution as a combined work. See the [Apache Software Foundation's
+compatibility guidance](https://www.apache.org/licenses/GPL-compatibility.html).
 
-No dependency license conflict was identified for an Apache-2.0 application.
-This review is technical inventory, not legal advice.
+Official SAMSON manuals and local TROVIS-VIEW exports carry their respective
+rights. Before distributing supplied PDFs or `.tro_55xx` files, confirm
+permission to redistribute them. Publish only derived facts that are permitted
+to be shared when redistribution rights are unavailable.

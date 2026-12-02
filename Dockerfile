@@ -7,7 +7,7 @@ LABEL org.opencontainers.image.title="TROVIS Modbus Proxy" \
       org.opencontainers.image.source="https://github.com/macsobeck/trovis-proxy" \
       org.opencontainers.image.url="https://github.com/macsobeck/trovis-proxy" \
       org.opencontainers.image.version="${IMAGE_VERSION}" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="GPL-2.0-only"
 
 RUN set -eux; \
     apt-get update; \
@@ -19,7 +19,7 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md /app/
+COPY pyproject.toml README.md LICENSE /app/
 COPY src /app/src
 COPY reference/fw309-register-matrix.json \
      reference/fw309_anlage21.json \
