@@ -224,6 +224,11 @@ read, TROVIS-VIEW uses a different request sequence and may display an error. Th
 occurs with a direct connection to the USR adapter, independently of the proxy. Restarting
 TROVIS-VIEW allows another read.
 
+## License
+
+The project code is licensed under the [Apache License 2.0](LICENSE).
+See the [license review](docs/licenses.md) for dependencies and reference materials.
+
 ## Development assistance
 
 This repository was developed and is maintained by macsobeck with assistance from OpenAI Codex

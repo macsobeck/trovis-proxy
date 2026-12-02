@@ -238,6 +238,11 @@ kann eine Fehlermeldung auftreten. Das Verhalten zeigt sich auch bei direkter Ve
 USR-Adapter und ist damit unabhängig vom Proxy. Ein Neustart von TROVIS-VIEW ermöglicht einen
 weiteren Auslesevorgang.
 
+## Lizenz
+
+Der Projektcode steht unter der [Apache License 2.0](LICENSE).
+Hinweise zu Abhängigkeiten und Referenzmaterial stehen in der [Lizenzübersicht](docs/licenses.md).
+
 ## Entwicklungsunterstützung
 
 Dieses Repository wird von macsobeck mit Unterstützung von OpenAI Codex für Codeanalyse,
