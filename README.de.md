@@ -8,21 +8,14 @@ darunter Modelle der Baureihe SAMSON TROVIS 5573-1xxx. Er stellt den Anwendungen
 Modbus-TCP-Endpunkt bereit und verbindet sich über Modbus TCP, RTU-over-TCP oder Serial RTU
 mit dem Regler.
 
-> **Neu in 1.2.3**
+> **Neu in 1.2.4**
 >
-> - **Zweisprachige Weboberfläche.** Englisch ist die Standardsprache. Die Sprachauswahl bietet
->   auch Deutsch, und der Browser merkt sich die Einstellung.
-> - **Sichtbare Kopfzeile am Desktop.** Beim Scrollen bleiben Navigation und Sprachauswahl
->   erreichbar. In der mobilen Ansicht scrollt die Kopfzeile mit der Seite.
-> - **Einfachere Timing-Voreinstellungen.** Das Client-Sequenzfenster beträgt mit TROVIS-VIEW
->   `0,80 s` und für zyklische Abfragen `0,20 s`. Unter **Benutzerdefiniert** lässt sich ein
->   eigener Wert eingeben. Die erweiterten Kommunikationseinstellungen für Regler und Adapter
->   bleiben separat. Neue Profile beginnen mit `0,20 s`, gespeicherte Werte bleiben erhalten.
->   Fehlt das Feld in einer älteren Konfiguration, gilt der bisherige Standard von `0,80 s`.
-> - **Zähler zurücksetzen.** Anfragen, Wiederholungen, Zeitüberschreitungen und Neuverbindungen
->   lassen sich auf der Statusseite im laufenden Betrieb zurücksetzen.
+> - **OpenSSL-Sicherheitsupdate.** Die Docker-Images für AMD64 und ARM64 enthalten
+>   Debians Sicherheitsupdate für OpenSSL 3.5.10.
+> - **GPL-2.0-only.** Das Python-Paket und die Docker-Images enthalten den vollständigen
+>   Lizenztext.
 >
-> Einzelheiten stehen im [Changelog](CHANGELOG.md#123---2026-11-25).
+> Einzelheiten stehen im [Changelog](CHANGELOG.md#124---2026-12-06).
 
 ```text
 Client-Anwendung → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → Regler

@@ -7,6 +7,19 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-06
+
+### Security
+
+- Rebuild the AMD64 and ARM64 container images with Debian's OpenSSL security update
+  (`3.5.10-1~deb13u1`) for CVE-2026-107493, CVE-2026-107496, and CVE-2026-84786.
+  See [Debian advisory DSA-6682-1](https://security-tracker.debian.org/tracker/DSA-6682-1).
+
+### Changed
+
+- Release the project code under GPL-2.0-only and include the full license text in the Python
+  package and container image. See the [license notice](LICENSE-NOTICE.md).
+
 ## [1.2.3] - 2026-11-25
 
 ### Added
@@ -148,7 +161,8 @@ semantic versioning.
 - Hardened the runtime image by upgrading operating-system packages, updating and removing the
   build-time package installer, and running the service as an unprivileged user.
 
-[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.4...HEAD
+[1.2.4]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/macsobeck/trovis-proxy/compare/32bc056...v1.2.3
 [1.2.2]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.1...32bc056
 [1.2.1]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.0...v1.2.1
