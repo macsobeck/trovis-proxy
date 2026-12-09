@@ -8,13 +8,13 @@ controllers, including the SAMSON TROVIS 5573-1xxx series. It provides a stable 
 for Smart Home Applications and connects to the controller through Modbus TCP, RTU-over-TCP, or
 Serial RTU.
 
-> **What’s new in 1.2.4**
+> **What’s new in 1.2.5**
 >
-> - **OpenSSL security update.** Both AMD64 and ARM64 Docker images include Debian’s
->   OpenSSL 3.5.10 security update.
-> - **GPL-2.0-only.** The Python package and Docker images include the full license text.
+> - **glibc security update.** Both AMD64 and ARM64 Docker images include Debian’s
+>   corrected `libc6` package for CVE-2026-136270 and CVE-2026-84243. The build checks
+>   for version `2.41-12+deb13u6` or later.
 >
-> See the [changelog](CHANGELOG.md#124---2026-12-06) for details.
+> See the [changelog](CHANGELOG.md#125---2026-12-09) for details.
 
 ```text
 Client application → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → controller

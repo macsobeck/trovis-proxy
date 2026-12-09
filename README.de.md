@@ -8,14 +8,13 @@ darunter Modelle der Baureihe SAMSON TROVIS 5573-1xxx. Er stellt den Anwendungen
 Modbus-TCP-Endpunkt bereit und verbindet sich über Modbus TCP, RTU-over-TCP oder Serial RTU
 mit dem Regler.
 
-> **Neu in 1.2.4**
+> **Neu in 1.2.5**
 >
-> - **OpenSSL-Sicherheitsupdate.** Die Docker-Images für AMD64 und ARM64 enthalten
->   Debians Sicherheitsupdate für OpenSSL 3.5.10.
-> - **GPL-2.0-only.** Das Python-Paket und die Docker-Images enthalten den vollständigen
->   Lizenztext.
+> - **glibc-Sicherheitsupdate.** Die Docker-Images für AMD64 und ARM64 enthalten Debians
+>   korrigiertes Paket `libc6` für CVE-2026-136270 und CVE-2026-84243. Der Build prüft,
+>   ob mindestens Version `2.41-12+deb13u6` installiert ist.
 >
-> Einzelheiten stehen im [Changelog](CHANGELOG.md#124---2026-12-06).
+> Einzelheiten stehen im [Changelog](CHANGELOG.md#125---2026-12-09).
 
 ```text
 Client-Anwendung → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → Regler

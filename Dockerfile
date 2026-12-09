@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-ARG IMAGE_VERSION=1.2.4
+ARG IMAGE_VERSION=1.2.5
 
 LABEL org.opencontainers.image.title="TROVIS Modbus Proxy" \
       org.opencontainers.image.description="Multi-client Modbus Proxy for TROVIS-VIEW, TROVIS 55 Pro, Node-RED, and SAMSON heating controllers" \
@@ -16,6 +16,7 @@ RUN set -eux; \
         bind9-dnsutils \
         iputils-ping \
         traceroute; \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge '2.41-12+deb13u6'; \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
