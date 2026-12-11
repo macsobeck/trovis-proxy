@@ -118,6 +118,11 @@ Open `http://localhost:8083/`. The standard `compose.yaml` pulls
 requires no registry login. The container runs with UID/GID `1000:1000` and publishes the
 TROVIS-VIEW listener on port `7112`.
 
+**Docker Scout and CVE-2026-148636.** Scout reports this finding against Debian’s `perl`
+source package. Both Docker images for `1.2.5` (AMD64 and ARM64) contain `perl-base` from
+that source package. The affected Perl module `CPAN::Meta::YAML` is absent from both images.
+[Debian security tracker](https://security-tracker.debian.org/tracker/CVE-2026-148636)
+
 ### Native Python
 
 Python 3.12 or newer is required.

@@ -126,6 +126,11 @@ docker compose up -d
 und benötigt keine Anmeldung bei einer Registry. Der Container läuft mit UID/GID `1000:1000` und
 veröffentlicht den TROVIS-VIEW-Listener auf Port `7112`.
 
+**Docker Scout und CVE-2026-148636.** Scout meldet den Befund für Debians Quellpaket
+`perl`. Beide Docker-Images für `1.2.5` (AMD64 und ARM64) enthalten `perl-base` aus
+diesem Quellpaket. Das betroffene Perl-Modul `CPAN::Meta::YAML` fehlt in beiden Images.
+[Debian Security Tracker](https://security-tracker.debian.org/tracker/CVE-2026-148636)
+
 ### Native Python-Installation
 
 Python 3.12 oder neuer wird benötigt.
