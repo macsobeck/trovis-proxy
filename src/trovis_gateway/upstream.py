@@ -447,6 +447,7 @@ class UpstreamRouter:
         self._client_condition = asyncio.Condition()
         self._client_owner: int | None = None
         self._client_owner_active = False
+        self._client_owner_window_s = 0.0
         self._client_owner_last_completed_at = 0.0
         self._client_waiters: deque[int] = deque()
         self._client_waiter_ids: set[int] = set()
@@ -491,6 +492,7 @@ class UpstreamRouter:
         pdu: bytes,
         profile: ControllerProfile,
         forwarding_allowed: Callable[[], bool] | None = None,
+        sequence_window_s: float | None = None,
     ) -> bytes:
         if forwarding_allowed is not None and not forwarding_allowed():
             raise UpstreamRequestError(
@@ -507,7 +509,8 @@ class UpstreamRouter:
                 try:
                     continues_sequence = await self._acquire_client_turn(
                         client_id,
-                        profile.timing.client_burst_idle_s,
+                        profile.timing.client_burst_idle_s
+                        if sequence_window_s is None else sequence_window_s,
                     )
                     turn_acquired = True
                     await self._lock.acquire()
@@ -577,8 +580,7 @@ class UpstreamRouter:
                         and not self._client_owner_active
                     )
                     if owner_idle and (
-                        idle_s == 0
-                        or now - self._client_owner_last_completed_at >= idle_s
+                        now - self._client_owner_last_completed_at >= self._client_owner_window_s
                     ):
                         previous_owner = self._client_owner
                         self._client_owner = None
@@ -587,6 +589,7 @@ class UpstreamRouter:
 
                     if self._client_owner == client_id:
                         self._client_owner_active = True
+                        self._client_owner_window_s = idle_s
                         return True
 
                     if self._client_owner is None:
@@ -596,13 +599,15 @@ class UpstreamRouter:
                             self._client_waiter_ids.remove(client_id)
                             self._client_owner = client_id
                             self._client_owner_active = True
+                            self._client_owner_window_s = idle_s
                             return False
 
                     timeout: float | None = None
                     if self._client_owner is not None and not self._client_owner_active:
                         timeout = max(
                             0,
-                            idle_s - (monotonic() - self._client_owner_last_completed_at),
+                            self._client_owner_window_s
+                            - (monotonic() - self._client_owner_last_completed_at),
                         )
                     if timeout is None:
                         await self._client_condition.wait()

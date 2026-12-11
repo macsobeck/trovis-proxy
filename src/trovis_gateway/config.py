@@ -12,6 +12,9 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 DEFAULT_LISTEN_PORT = 7112
+DEFAULT_TROVIS_VIEW_PORT = 7113
+POLLING_SEQUENCE_WINDOW_S = 0.2
+TROVIS_VIEW_SEQUENCE_WINDOW_S = 0.8
 AddressPreference = Literal["system", "ipv4", "ipv6"]
 
 
@@ -34,7 +37,7 @@ class TimingSettings(BaseModel):
     reconnect_delay_s: float = Field(default=1.0, ge=0, le=120)
     max_connection_age_s: float = Field(default=25.0, ge=0, le=86_400)
 
-    client_burst_idle_s: float = Field(default=0.2, ge=0, le=10)
+    client_burst_idle_s: float = Field(default=POLLING_SEQUENCE_WINDOW_S, ge=0, le=10)
 
 
 class RetrySettings(BaseModel):
@@ -106,10 +109,27 @@ class ControllerProfile(BaseModel):
         return f"{self.host}:{self.port}"
 
 
+class ListenerSettings(BaseModel):
+    """Saved settings for the proxy's downstream TCP listeners."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    other_clients_port: int = Field(strict=True, ge=1, le=65535)
+    trovis_view_port: int = Field(strict=True, ge=1, le=65535)
+    trovis_view_auto: bool = Field(strict=True)
+
+    @model_validator(mode="after")
+    def validate_ports(self) -> ListenerSettings:
+        if self.trovis_view_auto and self.other_clients_port == self.trovis_view_port:
+            raise ValueError("TROVIS-VIEW port must differ from the other clients port")
+        return self
+
+
 class GatewayConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: str = "1.0"
+    listener_settings: ListenerSettings | None = None
     forwarding_enabled: bool = True
     active_profile_id: str | None = None
     profiles: list[ControllerProfile] = Field(default_factory=list)
@@ -138,6 +158,21 @@ class InfrastructureSettings:
     admin_port: int = 8080
     config_path: Path = Path("/data/config.json")
     trace_modbus: bool = False
+    trovis_view_auto: bool = False
+    trovis_view_port: int = DEFAULT_TROVIS_VIEW_PORT
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.trovis_view_port <= 65535:
+            raise ValueError("TROVIS-VIEW port must be between 1 and 65535")
+        if self.trovis_view_auto and self.trovis_view_port == self.listen_port:
+            raise ValueError("TROVIS-VIEW port must differ from the main Modbus port")
+
+    def listener_document(self) -> dict[str, int | bool]:
+        return {
+            "other_clients_port": self.listen_port,
+            "trovis_view_port": self.trovis_view_port,
+            "trovis_view_auto": self.trovis_view_auto,
+        }
 
     @classmethod
     def from_environment(cls) -> InfrastructureSettings:
@@ -147,6 +182,9 @@ class InfrastructureSettings:
             admin_host=os.environ.get("ADMIN_ADDRESS", "127.0.0.1"),
             admin_port=int(os.environ.get("ADMIN_PORT", "8080")),
             config_path=Path(os.environ.get("GATEWAY_CONFIG_PATH", "/data/config.json")),
+            trovis_view_auto=os.environ.get("TROVIS_VIEW_AUTO", "0").casefold()
+            in {"1", "true", "yes", "on"},
+            trovis_view_port=int(os.environ.get("TROVIS_VIEW_PORT", str(DEFAULT_TROVIS_VIEW_PORT))),
             trace_modbus=os.environ.get("MODBUS_TRACE", "0").casefold()
             in {"1", "true", "yes", "on"},
         )

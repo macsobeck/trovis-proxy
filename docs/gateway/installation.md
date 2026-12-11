@@ -141,10 +141,11 @@ Enter the settings for the connection from the Modbus Proxy to the controller:
    must match the actual controller.
 5. Optionally store the access key. It remains in pass-through mode and is not
    injected into Modbus traffic.
-6. In **Client scheduling**, choose **Multi-client incl. TROVIS-VIEW** when using TROVIS-VIEW,
-   or **Multi-client without TROVIS-VIEW** for polling apps like Home Assistant and Node-RED.
-   Choose **Custom** to enter your own sequence window.
-7. If the controller or adapter needs different timing, open **Advanced communication settings**.
+6. In **Proxy scheduling**, choose **Multi-Client Auto (recommended)** for a dedicated
+   TROVIS-VIEW port, or **Multi-Client without TROVIS-VIEW** for polling apps like Home Assistant
+   and Node-RED. Choose **Multi-Client incl. TROVIS-VIEW** to share one port with all clients, or
+   **Custom** to enter your own sequence window.
+7. If the controller or adapter needs different timing, open **Advanced timing settings**.
    The **Total timeout** of `16 s` includes queue time. The **Maximum TCP connection age** of
    `25 s` schedules renewal at the next sequence boundary. See
    [timing presets](configuration.md#timing-presets).
@@ -184,6 +185,17 @@ The proxy records the Unit ID sent by the client. For requests to the controller
 station address configured in the active controller profile.
 
 Allow inbound TCP port `7112` in the host firewall only from the systems running your client applications.
+
+### Optional dedicated port for TROVIS-VIEW
+
+Under **Proxy scheduling**, choose **Multi-Client Auto (recommended)** and save. In
+`compose.yaml`, uncomment `"7113:7113"` under `ports` and run `docker compose up -d`.
+If the port mapping is already in place, run `docker compose restart trovis-proxy`
+to apply saved listener settings. In TROVIS-VIEW, use the Docker host's port `7113`.
+Polling clients continue using `7112`.
+
+To use different ports, update the port fields in the web UI and match the container ports
+in `compose.yaml` before restarting. See [TROVIS-VIEW auto mode](configuration.md#trovis-view-auto-mode).
 
 ## 11. Verify operation
 

@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from .config import ControllerProfile, GatewayConfig
+from .config import ControllerProfile, GatewayConfig, ListenerSettings
 
 
 def _preserve_legacy_sequence_window(payload: Any) -> None:
@@ -85,7 +85,7 @@ class ConfigStore:
                 migrated = _drop_retired_buffering(payload) or migrated
                 self._config = GatewayConfig.model_validate(payload)
                 if migrated:
-                    self._save_locked()
+                    self._save_locked(self._config)
             return self.snapshot()
 
     def snapshot(self) -> GatewayConfig:
@@ -101,6 +101,10 @@ class ConfigStore:
                 "profiles": [public_profile(profile) for profile in self._config.profiles],
             }
 
+    def listener_settings(self) -> ListenerSettings | None:
+        with self._lock:
+            return self._config.listener_settings
+
     def forwarding_enabled(self) -> bool:
         with self._lock:
             return self._config.forwarding_enabled
@@ -113,8 +117,7 @@ class ConfigStore:
                     "forwarding_enabled": enabled,
                 }
             )
-            self._config = candidate
-            self._save_locked()
+            self._save_locked(candidate)
 
     def active_profile(self) -> ControllerProfile | None:
         with self._lock:
@@ -125,6 +128,8 @@ class ConfigStore:
         self,
         payload: dict[str, Any],
         profile_id: str | None = None,
+        *,
+        listener_settings: ListenerSettings | None = None,
     ) -> ControllerProfile:
         with self._lock:
             existing = next(
@@ -154,13 +159,12 @@ class ConfigStore:
             active_id = self._config.active_profile_id
             if active_id is None:
                 active_id = profile.id
-            self._config = GatewayConfig(
-                schema_version=self._config.schema_version,
-                forwarding_enabled=self._config.forwarding_enabled,
-                active_profile_id=active_id,
-                profiles=profiles,
-            )
-            self._save_locked()
+            config = self._config.model_copy(update={
+                "listener_settings": listener_settings or self._config.listener_settings,
+                "active_profile_id": active_id,
+                "profiles": profiles,
+            })
+            self._save_locked(config)
             return ControllerProfile.model_validate(profile.model_dump())
 
     def delete_profile(self, profile_id: str) -> None:
@@ -171,29 +175,22 @@ class ConfigStore:
             active_id = self._config.active_profile_id
             if active_id == profile_id:
                 active_id = profiles[0].id if profiles else None
-            self._config = GatewayConfig(
-                schema_version=self._config.schema_version,
-                forwarding_enabled=self._config.forwarding_enabled,
-                active_profile_id=active_id,
-                profiles=profiles,
+            config = self._config.model_copy(
+                update={"active_profile_id": active_id, "profiles": profiles},
             )
-            self._save_locked()
+            self._save_locked(config)
 
     def activate_profile(self, profile_id: str) -> None:
         with self._lock:
             if not any(profile.id == profile_id for profile in self._config.profiles):
                 raise KeyError("profile not found")
-            self._config.active_profile_id = profile_id
-            self._save_locked()
+            self._save_locked(self._config.model_copy(update={"active_profile_id": profile_id}))
 
-    def _save_locked(self) -> None:
+    def _save_locked(self, config: GatewayConfig) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "schema_version": self._config.schema_version,
-            "forwarding_enabled": self._config.forwarding_enabled,
-            "active_profile_id": self._config.active_profile_id,
-            "profiles": [_profile_storage(profile) for profile in self._config.profiles],
-        }
+        payload = config.model_dump(mode="json", exclude={"profiles"}, exclude_none=True)
+        payload["active_profile_id"] = config.active_profile_id
+        payload["profiles"] = [_profile_storage(profile) for profile in config.profiles]
         descriptor, temporary = tempfile.mkstemp(
             prefix=f".{self.path.name}.",
             dir=self.path.parent,
@@ -207,7 +204,7 @@ class ConfigStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
-            os.chmod(self.path, 0o600)
+            self._config = config
         except Exception:
             try:
                 os.unlink(temporary)

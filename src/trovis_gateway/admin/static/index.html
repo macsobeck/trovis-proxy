@@ -10,7 +10,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#status" aria-label="Modbus Proxy home" data-i18n="homeLabel" data-i18n-attr="aria-label">
-      <span class="brand-mark" aria-hidden="true">TG</span>
+      <span class="brand-mark" aria-hidden="true">TP</span>
       <span><strong>TROVIS</strong><small>Modbus Proxy</small></span>
     </a>
     <nav aria-label="Main navigation" data-i18n="navLabel" data-i18n-attr="aria-label">
@@ -33,6 +33,7 @@
         <button type="button" class="secondary" id="reset-counters" data-i18n="resetCounters">Reset counters</button>
       </div>
       <div id="reset-counters-message" class="status-message" role="status"></div>
+      <div id="listener-status-message" class="status-message" role="status"></div>
 
       <section class="card parameter-cluster forwarding-control">
         <header class="cluster-heading">
@@ -53,7 +54,8 @@
             <span class="status-indicator status-indicator-ok" id="proxy-badge" data-i18n="ready">Ready</span>
           </header>
           <div class="parameter-list status-list">
-            <div class="parameter-row"><span class="parameter-label" data-i18n="listener">TROVIS-VIEW Listener</span><strong class="parameter-output" id="listener">—</strong></div>
+            <div class="parameter-row"><span class="parameter-label" data-i18n="listener">Main Modbus listener</span><strong class="parameter-output" id="listener">—</strong></div>
+            <div class="parameter-row hidden" id="trovis-view-listener-row"><span class="parameter-label" data-i18n="trovisViewListener">TROVIS-VIEW listener</span><strong class="parameter-output" id="trovis-view-listener">—</strong></div>
             <div class="parameter-row"><span class="parameter-label" data-i18n="activeClients">Active clients</span><strong class="parameter-output" id="clients">0</strong></div>
             <div class="parameter-row"><span class="parameter-label" data-i18n="requests">Requests</span><strong class="parameter-output" id="requests">0</strong></div>
             <div class="parameter-row"><span class="parameter-label" data-i18n="queue">Queue</span><strong class="parameter-output" id="queue">0</strong></div>
@@ -88,10 +90,14 @@
         <form id="profile-form" class="form-stack">
           <input type="hidden" id="profile-id">
 
-          <section class="card parameter-cluster">
-            <header class="cluster-heading">
-              <div><p class="cluster-kicker" data-i18n="general">General</p><h2 data-i18n="profile">Profile</h2><p data-i18n="profileHelp">Name and optional description of the controller connection.</p></div>
-            </header>
+          <details class="card parameter-cluster collapsible-panel" id="profile-panel" data-remember-panel open>
+            <summary class="cluster-heading">
+              <h2 class="panel-heading">
+                <span class="cluster-kicker" data-i18n="general">General</span>
+                <span data-i18n="profile">Profile</span>
+                <span class="panel-description" data-i18n="profileHelp">Name and optional description of the controller connection.</span>
+              </h2>
+            </summary>
             <div class="parameter-list">
               <div class="parameter-row">
                 <label class="parameter-label" for="name">Name</label>
@@ -102,12 +108,69 @@
                 <div class="parameter-value"><textarea id="description" rows="2" maxlength="1000" placeholder="Location or purpose" data-i18n="descriptionPlaceholder" data-i18n-attr="placeholder"></textarea></div>
               </div>
             </div>
-          </section>
+          </details>
 
-          <section class="card parameter-cluster">
-            <header class="cluster-heading">
-              <div><p class="cluster-kicker" data-i18n="connectionPath">Connection path</p><h2 data-i18n="transportAndTarget">Transport and target</h2><p data-i18n="transportHelp">Only the connection from the Modbus Proxy to the controller.</p></div>
-            </header>
+          <details class="card parameter-cluster collapsible-panel" id="scheduling-panel" data-remember-panel open>
+            <summary class="cluster-heading">
+              <h2 class="panel-heading">
+                <span class="cluster-kicker" data-i18n="timingConfiguration">Timing configuration</span>
+                <span data-i18n="clientScheduling">Proxy scheduling</span>
+                <span class="panel-description" data-i18n="clientSchedulingHelp">Choose how long consecutive requests from a client stay together.</span>
+              </h2>
+            </summary>
+            <div class="parameter-list">
+              <div class="parameter-row timing-preset-row">
+                <label class="parameter-label" for="timing-preset" data-i18n="schedulingPreset">Scheduling preset</label>
+                <div class="parameter-value">
+                  <select id="timing-preset" aria-describedby="timing-preset-description">
+                    <option value="auto" data-i18n="autoPreset">Multi-Client Auto (recommended)</option>
+                    <option value="trovis-view" data-i18n="withTrovisView">Multi-Client incl. TROVIS-VIEW</option>
+                    <option value="polling" selected data-i18n="withoutTrovisView">Multi-Client without TROVIS-VIEW</option>
+                    <option value="custom" data-i18n="custom">Custom</option>
+                  </select>
+                  <small id="timing-preset-description" data-i18n="pollingHelp">For polling clients such as Home Assistant and Node-RED for instance.</small>
+                </div>
+              </div>
+              <div class="parameter-row hidden" id="client-port-fields">
+                <span class="parameter-label" data-i18n="clientPorts">Proxy listener ports</span>
+                <div class="parameter-value">
+                  <div class="client-ports">
+                    <div class="client-port">
+                      <label for="main-client-port" data-i18n="pollingPort">Other clients port</label>
+                      <input id="main-client-port" type="number" min="1" max="65535" step="1" value="7112" aria-describedby="client-ports-help" required disabled>
+                    </div>
+                    <div class="client-port">
+                      <label for="trovis-view-port" data-i18n="trovisViewPort">TROVIS-VIEW port</label>
+                      <input id="trovis-view-port" type="number" min="1" max="65535" step="1" value="7113" aria-describedby="client-ports-help" required disabled>
+                    </div>
+                  </div>
+                  <small id="client-ports-help" data-i18n="clientPortsHelp">Use the first port for Home Assistant, Node-RED, and other polling clients. Use the dedicated port in TROVIS-VIEW to apply required timing automatically.</small>
+                </div>
+              </div>
+            </div>
+            <details id="advanced-timing" class="advanced-timing" data-remember-panel>
+              <summary data-i18n="advancedSettings">Advanced timing settings</summary>
+              <div class="parameter-list">
+                <div class="parameter-row"><label class="parameter-label" for="client-burst-idle" data-i18n="clientWindow">Client sequence idle window</label><div class="parameter-value input-with-unit"><input id="client-burst-idle" type="number" min="0" max="10" step="any" aria-describedby="client-window-help" required><span>s</span><small id="client-window-help" data-i18n="clientWindowHelp">Enter a window in seconds. At 0, waiting clients take turns after each request.</small></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="connect-timeout" data-i18n="connectionTimeout">Connection timeout</label><div class="parameter-value input-with-unit"><input id="connect-timeout" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="response-timeout" data-i18n="responseTimeout">Response timeout</label><div class="parameter-value input-with-unit"><input id="response-timeout" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="total-timeout" data-i18n="totalTimeout">Total timeout</label><div class="parameter-value input-with-unit"><input id="total-timeout" type="number" min="0" max="300" step="any" required><span>s</span><small data-i18n="totalTimeoutHelp">Includes waiting in the queue, controller communication, and retries.</small></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="minimum-interval" data-i18n="minimumInterval">Minimum request interval</label><div class="parameter-value input-with-unit"><input id="minimum-interval" type="number" min="0" max="30" step="any" required><span>s</span></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="settle-delay" data-i18n="postConnect">Post-connect delay</label><div class="parameter-value input-with-unit"><input id="settle-delay" type="number" min="0" max="30" step="any" required><span>s</span></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="reconnect-delay" data-i18n="preReconnect">Pre-reconnect delay</label><div class="parameter-value input-with-unit"><input id="reconnect-delay" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
+                <div class="parameter-row"><label class="parameter-label" for="max-connection-age" data-i18n="maximumAge">Maximum TCP connection age</label><div class="parameter-value input-with-unit"><input id="max-connection-age" type="number" min="0" max="86400" step="any" required><span>s</span><small data-i18n="maximumAgeHelp">After this age, the proxy renews the connection before the next client sequence. 0 disables scheduled renewal.</small></div></div>
+              </div>
+            </details>
+          </details>
+
+          <details class="card parameter-cluster collapsible-panel" id="transport-panel" data-remember-panel open>
+            <summary class="cluster-heading">
+              <h2 class="panel-heading">
+                <span class="cluster-kicker" data-i18n="connectionPath">Connection path</span>
+                <span data-i18n="transportAndTarget">Modbus Host</span>
+                <span class="panel-description" data-i18n="transportHelp">Configure the connection from the proxy to the controller.</span>
+              </h2>
+            </summary>
             <div class="parameter-list">
               <div class="parameter-row">
                 <label class="parameter-label" for="transport" data-i18n="transport">Transport</label>
@@ -116,6 +179,14 @@
               <div class="parameter-row" id="host-field">
                 <label class="parameter-label" for="host">Host</label>
                 <div class="parameter-value"><input id="host" placeholder="192.168.1.40"></div>
+              </div>
+              <div class="parameter-row" id="port-field">
+                <label class="parameter-label" for="port" data-i18n="controllerPort">Controller port</label>
+                <div class="parameter-value"><input id="port" type="number" min="1" max="65535" value="502"></div>
+              </div>
+              <div class="parameter-row">
+                <label class="parameter-label" for="upstream-unit-id" data-i18n="modbusUnit">Modbus unit ID</label>
+                <div class="parameter-value"><input id="upstream-unit-id" type="number" min="1" max="247" value="247"></div>
               </div>
               <div class="parameter-row" id="address-preference-field">
                 <label class="parameter-label" for="address-preference" data-i18n="ipPreference">IP address preference</label>
@@ -127,14 +198,6 @@
                   </select>
                   <small data-i18n="ipPreferenceHelp">For DNS names. If the first address family is unavailable, the proxy can try the other.</small>
                 </div>
-              </div>
-              <div class="parameter-row" id="port-field">
-                <label class="parameter-label" for="port">Port</label>
-                <div class="parameter-value"><input id="port" type="number" min="1" max="65535" value="502"></div>
-              </div>
-              <div class="parameter-row">
-                <label class="parameter-label" for="upstream-unit-id" data-i18n="modbusUnit">Modbus unit ID</label>
-                <div class="parameter-value"><input id="upstream-unit-id" type="number" min="1" max="247" value="247"></div>
               </div>
             </div>
             <div id="serial-fields" class="parameter-list parameter-subgroup hidden">
@@ -160,12 +223,16 @@
                 <div class="parameter-value"><select id="stop-bits"><option>1</option><option>2</option></select></div>
               </div>
             </div>
-          </section>
+          </details>
 
-          <section class="card parameter-cluster">
-            <header class="cluster-heading">
-              <div><p class="cluster-kicker" data-i18n="authorization">Authorization</p><h2 data-i18n="access">Access</h2><p data-i18n="accessHelp">The key is masked in the UI and is not actively inserted into protocol traffic.</p></div>
-            </header>
+          <details class="card parameter-cluster collapsible-panel" id="access-panel" data-remember-panel open>
+            <summary class="cluster-heading">
+              <h2 class="panel-heading">
+                <span class="cluster-kicker" data-i18n="authorization">Authorization</span>
+                <span data-i18n="access">Access</span>
+                <span class="panel-description" data-i18n="accessHelp">The key is masked in the UI and is not actively inserted into protocol traffic.</span>
+              </h2>
+            </summary>
             <div class="parameter-list">
               <div class="parameter-row">
                 <label class="parameter-label" for="access-key" data-i18n="accessKey">Access key</label>
@@ -180,49 +247,21 @@
                 <div class="parameter-value"><input id="key-mode" value="Pass-through" disabled><small data-i18n="keyModeHelp">Active key injection remains disabled pending protocol confirmation.</small></div>
               </div>
             </div>
-          </section>
+          </details>
 
-          <section class="card parameter-cluster">
-            <header class="cluster-heading">
-              <div><p class="cluster-kicker" data-i18n="timingConfiguration">Timing configuration</p><h2 data-i18n="clientScheduling">Client scheduling</h2><p data-i18n="clientSchedulingHelp">Choose how long consecutive requests from a client stay together.</p></div>
-            </header>
-            <div class="parameter-list">
-              <div class="parameter-row timing-preset-row">
-                <label class="parameter-label" for="timing-preset" data-i18n="schedulingPreset">Scheduling preset</label>
-                <div class="parameter-value">
-                  <select id="timing-preset" aria-describedby="timing-preset-description">
-                    <option value="trovis-view" data-i18n="withTrovisView">Multi-client incl. TROVIS-VIEW</option>
-                    <option value="polling" selected data-i18n="withoutTrovisView">Multi-client without TROVIS-VIEW</option>
-                    <option value="custom" data-i18n="custom">Custom</option>
-                  </select>
-                  <small id="timing-preset-description" data-i18n="pollingHelp">For polling clients such as Home Assistant and Node-RED for instance.</small>
-                </div>
-              </div>
-              <div class="parameter-row"><label class="parameter-label" for="client-burst-idle" data-i18n="clientWindow">Client sequence idle window</label><div class="parameter-value input-with-unit"><input id="client-burst-idle" type="number" min="0" max="10" step="any" required><span>s</span><small data-i18n="clientWindowHelp">Enter a window in seconds. At 0, waiting clients take turns after each request.</small></div></div>
-            </div>
-            <details id="advanced-timing" class="advanced-timing">
-              <summary data-i18n="advancedSettings">Advanced communication settings</summary>
-              <div class="parameter-list">
-                <div class="parameter-row"><label class="parameter-label" for="connect-timeout" data-i18n="connectionTimeout">Connection timeout</label><div class="parameter-value input-with-unit"><input id="connect-timeout" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="response-timeout" data-i18n="responseTimeout">Response timeout</label><div class="parameter-value input-with-unit"><input id="response-timeout" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="total-timeout" data-i18n="totalTimeout">Total timeout</label><div class="parameter-value input-with-unit"><input id="total-timeout" type="number" min="0" max="300" step="any" required><span>s</span><small data-i18n="totalTimeoutHelp">Includes waiting in the queue, controller communication, and retries.</small></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="minimum-interval" data-i18n="minimumInterval">Minimum request interval</label><div class="parameter-value input-with-unit"><input id="minimum-interval" type="number" min="0" max="30" step="any" required><span>s</span></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="settle-delay" data-i18n="postConnect">Post-connect delay</label><div class="parameter-value input-with-unit"><input id="settle-delay" type="number" min="0" max="30" step="any" required><span>s</span></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="reconnect-delay" data-i18n="preReconnect">Pre-reconnect delay</label><div class="parameter-value input-with-unit"><input id="reconnect-delay" type="number" min="0" max="120" step="any" required><span>s</span></div></div>
-                <div class="parameter-row"><label class="parameter-label" for="max-connection-age" data-i18n="maximumAge">Maximum TCP connection age</label><div class="parameter-value input-with-unit"><input id="max-connection-age" type="number" min="0" max="86400" step="any" required><span>s</span><small data-i18n="maximumAgeHelp">After this age, the proxy renews the connection before the next client sequence. 0 disables scheduled renewal.</small></div></div>
-              </div>
-            </details>
-          </section>
-
-          <section class="card parameter-cluster">
-            <header class="cluster-heading">
-              <div><p class="cluster-kicker" data-i18n="errorHandling">Error handling</p><h2 data-i18n="retries">Retries</h2><p data-i18n="retriesHelp">Number of safely permitted retry attempts.</p></div>
-            </header>
+          <details class="card parameter-cluster collapsible-panel" id="retries-panel" data-remember-panel open>
+            <summary class="cluster-heading">
+              <h2 class="panel-heading">
+                <span class="cluster-kicker" data-i18n="errorHandling">Error handling</span>
+                <span data-i18n="retries">Retries</span>
+                <span class="panel-description" data-i18n="retriesHelp">Number of safely permitted retry attempts.</span>
+              </h2>
+            </summary>
             <div class="parameter-list">
               <div class="parameter-row"><label class="parameter-label" for="read-retries" data-i18n="readRequests">Read requests</label><div class="parameter-value"><input id="read-retries" type="number" min="0" max="10"></div></div>
               <div class="parameter-row"><label class="parameter-label" for="write-retries" data-i18n="writeRequests">Write requests</label><div class="parameter-value"><input id="write-retries" type="number" min="0" max="3"><small data-i18n="writeRetryHelp">Only before requests proven not sent.</small></div></div>
             </div>
-          </section>
+          </details>
 
           <div id="form-message" class="form-message" role="status" aria-live="polite"></div>
           <div class="form-actions"><button type="button" class="danger hidden" id="delete-profile" data-i18n="deleteProfile">Delete</button><span></span><button type="button" class="secondary" id="test-profile" data-i18n="testConnection">Test connection</button><button type="button" class="secondary hidden" id="activate-profile" data-i18n="activateProfile">Activate</button><button type="submit" class="primary" data-i18n="save">Save</button></div>
@@ -230,7 +269,7 @@
       </div>
     </section>
   </main>
-  <footer class="site-footer"><span data-i18n="releaseLabel">Release</span> <span id="release-version">1.2.5</span><span aria-hidden="true"> · </span>Design by macsobeck</footer>
+  <footer class="site-footer"><span data-i18n="releaseLabel">Release</span> <span id="release-version">1.2.6</span><span aria-hidden="true"> · </span>Design by macsobeck</footer>
   <script src="/i18n.js" defer></script>
   <script src="/app.js" defer></script>
 </body>

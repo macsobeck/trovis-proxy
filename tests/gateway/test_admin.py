@@ -6,9 +6,12 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 from trovis_gateway.admin.server import AdminServer
+from trovis_gateway.app import GatewayApplication
 from trovis_gateway.config import InfrastructureSettings
 from trovis_gateway.metrics import GatewayMetrics
 from trovis_gateway.store import ConfigStore
@@ -44,14 +47,14 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         payload: dict[str, object] | None = None,
         *,
         content_type: str = "application/json",
+        method: str | None = None,
     ) -> tuple[int, str]:
         def request() -> tuple[int, str]:
             data = json.dumps(payload).encode() if payload is not None else None
-            method = "POST" if payload is not None else "GET"
             req = urllib.request.Request(
                 self.base + path,
                 data=data,
-                method=method,
+                method=method or ("POST" if payload is not None else "GET"),
                 headers={"Content-Type": content_type},
             )
             with urllib.request.urlopen(req, timeout=3) as response:
@@ -88,7 +91,91 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(profile["timing"]["total_request_timeout_s"], 16)
         _, status_body = await self.fetch("/api/status")
         self.assertNotIn("secret-value", status_body)
-        self.assertEqual(json.loads(status_body)["version"], "1.2.5")
+        status_document = json.loads(status_body)
+        self.assertEqual(status_document["version"], "1.2.6")
+        self.assertIsNone(status_document["trovis_view_listener"])
+
+    async def test_status_reports_enabled_trovis_view_listener_separately(self) -> None:
+        self.server.settings = replace(
+            self.server.settings, trovis_view_auto=True, trovis_view_port=17113
+        )
+        _, body = await self.fetch("/api/status")
+        status = json.loads(body)
+        self.assertEqual(status["listener"], {"address": "0.0.0.0", "port": 7112})
+        self.assertEqual(status["trovis_view_listener"], {"address": "0.0.0.0", "port": 17113})
+        _, body = await self.fetch("/api/config")
+        self.assertNotIn("trovis_view_listener", json.loads(body))
+
+    async def test_saved_listeners_take_effect_at_startup(self) -> None:
+        hold_main = await asyncio.start_server(lambda *_: None, "127.0.0.1", 0)
+        hold_view = await asyncio.start_server(lambda *_: None, "127.0.0.1", 0)
+        main_port = hold_main.sockets[0].getsockname()[1]
+        view_port = hold_view.sockets[0].getsockname()[1]
+        for server in (hold_main, hold_view):
+            server.close()
+            await server.wait_closed()
+
+        listeners = {
+            "other_clients_port": main_port,
+            "trovis_view_port": view_port,
+            "trovis_view_auto": True,
+        }
+        request = {
+            "profile": {
+                "name": "Example Modbus controller",
+                "host": "modbus.example.test",
+                "port": 1502,
+                "timing": {"client_burst_idle_s": 0.35},
+            },
+            "listener_settings": listeners,
+        }
+        invalid = request | {"listener_settings": listeners | {"trovis_view_port": main_port}}
+        with self.assertRaises(urllib.error.HTTPError) as response:
+            await self.fetch("/api/settings", invalid, method="PUT")
+        self.assertEqual(response.exception.code, 400)
+        self.assertFalse(self.store.path.exists())
+
+        with patch("trovis_gateway.store.os.replace", side_effect=OSError):
+            with self.assertRaises(urllib.error.HTTPError) as response:
+                await self.fetch("/api/settings", request, method="PUT")
+        self.assertEqual(response.exception.code, 500)
+        self.assertIsNone(self.store.listener_settings())
+        self.assertEqual(self.store.snapshot().profiles, [])
+
+        status, _ = await self.fetch("/api/settings", request, method="PUT")
+        self.assertEqual(status, 200)
+        _, body = await self.fetch("/api/status")
+        self.assertTrue(json.loads(body)["listener_restart_required"])
+        self.assertIsNone(json.loads(body)["trovis_view_listener"])
+        _, body = await self.fetch("/api/config")
+        saved = json.loads(body)
+        self.assertEqual(saved["listener_settings"], listeners)
+        self.assertNotIn("listener_settings", saved["profiles"][0])
+        self.assertEqual(saved["profiles"][0]["port"], 1502)
+        self.assertEqual(saved["profiles"][0]["timing"]["client_burst_idle_s"], 0.35)
+
+        application = GatewayApplication(replace(self.server.settings, listen_host="127.0.0.1"))
+        try:
+            await application.start()
+            self.assertEqual(application.proxy.bound_port, main_port)
+            self.assertEqual(application.proxy.bound_trovis_view_port, view_port)
+            self.assertEqual(application.proxy.sequence_window_s, 0.2)
+            self.base = f"http://127.0.0.1:{application.admin.bound_port}"
+            _, body = await self.fetch("/api/status")
+            live = json.loads(body)
+            self.assertFalse(live["listener_restart_required"])
+            self.assertEqual(live["trovis_view_listener"]["port"], view_port)
+            self.assertEqual(live["listener"]["port"], main_port)
+        finally:
+            await application.close()
+
+    def test_trovis_view_listener_defaults_and_rejects_conflicting_port(self) -> None:
+        defaults = InfrastructureSettings()
+        self.assertFalse(defaults.trovis_view_auto)
+        self.assertEqual(defaults.trovis_view_port, 7113)
+        for port in (0, 7112, 71120):
+            with self.subTest(port=port), self.assertRaises(ValueError):
+                replace(defaults, trovis_view_auto=True, trovis_view_port=port)
 
     async def test_forwarding_state_can_be_changed_and_is_reported(self) -> None:
         status, body = await self.fetch(
@@ -152,7 +239,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.code, code)
                 self.assertEqual(self.server.metrics.snapshot()["requests"], 5)
 
-    async def test_ui_has_controller_editor_but_no_downstream_editor(self) -> None:
+    async def test_ui_shows_separate_scheduling_and_controller_settings(self) -> None:
         _, html = await self.fetch("/")
         self.assertIn('<html lang="en">', html)
         self.assertIn('<option value="en" lang="en" selected>English</option>', html)
@@ -170,8 +257,17 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<h2>Modbus Proxy</h2>', html)
         self.assertNotIn('<h2>Gateway</h2>', html)
         self.assertIn("Design by macsobeck", html)
-        self.assertIn('<span id="release-version">1.2.5</span>', html)
-        self.assertIn("TROVIS-VIEW Listener", html)
+        self.assertIn('<span id="release-version">1.2.6</span>', html)
+        self.assertIn("Main Modbus listener", html)
+        self.assertNotIn('id="trovis-view-auto-status"', html)
+        self.assertIn('class="brand-mark" aria-hidden="true">TP</span>', html)
+        self.assertIn('data-i18n="transportAndTarget">Modbus Host</span>', html)
+        panels = ("profile", "scheduling", "transport", "access", "retries")
+        locations = [
+            html.index(f'id="{name}-panel" data-remember-panel open')
+            for name in panels
+        ]
+        self.assertEqual(locations, sorted(locations))
         self.assertIn('class="parameter-row"', html)
         self.assertIn('class="parameter-label"', html)
         self.assertIn('class="parameter-value"', html)
@@ -196,20 +292,24 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [line.strip() for line in presets.splitlines() if "<option" in line],
             [
+                '<option value="auto" data-i18n="autoPreset">'
+                'Multi-Client Auto (recommended)</option>',
                 '<option value="trovis-view" data-i18n="withTrovisView">'
-                'Multi-client incl. TROVIS-VIEW</option>',
+                'Multi-Client incl. TROVIS-VIEW</option>',
                 '<option value="polling" selected data-i18n="withoutTrovisView">'
-                'Multi-client without TROVIS-VIEW</option>',
+                'Multi-Client without TROVIS-VIEW</option>',
                 '<option value="custom" data-i18n="custom">Custom</option>',
             ],
         )
         self.assertNotIn('<option value="single-client">', html)
         self.assertNotIn('<option value="multi-client">', html)
         scheduling, advanced = html.split('<details id="advanced-timing"', 1)
-        self.assertIn('id="client-burst-idle"', scheduling)
+        self.assertIn('id="client-port-fields"', scheduling)
+        self.assertNotIn('id="client-burst-idle"', scheduling)
         advanced = advanced.split("</details>", 1)[0]
         for field in (
-            "connect-timeout", "response-timeout", "total-timeout", "minimum-interval",
+            "client-burst-idle", "connect-timeout", "response-timeout", "total-timeout",
+            "minimum-interval",
             "settle-delay", "reconnect-delay", "max-connection-age",
         ):
             self.assertIn(f'id="{field}"', advanced)

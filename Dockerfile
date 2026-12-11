@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-ARG IMAGE_VERSION=1.2.5
+ARG IMAGE_VERSION=1.2.6
 
 LABEL org.opencontainers.image.title="TROVIS Modbus Proxy" \
       org.opencontainers.image.description="Multi-client Modbus Proxy for TROVIS-VIEW, TROVIS 55 Pro, Node-RED, and SAMSON heating controllers" \
@@ -57,7 +57,7 @@ ENV LISTEN_ADDRESS=0.0.0.0 \
     ADMIN_ADDRESS=0.0.0.0 \
     ADMIN_PORT=8080 \
     GATEWAY_CONFIG_PATH=/data/config.json
-EXPOSE 7112 8080
+EXPOSE 7112 7113 8080
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]

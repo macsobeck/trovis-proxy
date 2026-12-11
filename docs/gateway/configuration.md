@@ -23,23 +23,40 @@ measurement period after confirmation by setting Requests, Retries, Timeouts, an
 zero. The proxy continues serving requests, and the live client count, queue depth, and connection
 state are still reported. Events recorded after the reset appear in the new counts.
 
-## Timing presets
+## TROVIS-VIEW auto mode
 
-Under **Client scheduling**, the selector controls the client sequence window.
+In **Proxy scheduling**, select **Multi-Client Auto (recommended)**. Set **Other clients port**
+(default 7112) and **TROVIS-VIEW port** (default 7113), then save. Listener settings apply to the
+entire proxy and take effect on restart. The two ports must differ. For Docker, publish the
+configured container ports in `compose.yaml` and recreate the container if the mappings changed.
+
+Point TROVIS-VIEW to its dedicated port for the **0.80 s** sequence window. Point polling clients
+such as Home Assistant and Node-RED to the other port for the **0.20 s** window. Both listeners
+share the same controller connection, queue, and forwarding control. The active client keeps its
+turn until its window elapses or it disconnects.
+
+The CLI flags and environment variables below supply the startup defaults. Once saved in the web
+UI, the listener settings take precedence. Status shows the ports currently in use and reports
+when saved settings still require a restart. Choose any other preset and save to disable the
+dedicated listener at the next restart. The upstream controller port remains editable in **Modbus
+Host**. Keep a configuration backup before reverting to a release that predates listener settings.
+
+## Timing presets
 
 | Scheduling preset | Client sequence window |
 |---|---:|
-| Multi-client incl. TROVIS-VIEW | 0.80 s |
-| Multi-client without TROVIS-VIEW | 0.20 s |
+| Multi-Client Auto (recommended) | 0.20 s for polling, 0.80 s for TROVIS-VIEW |
+| Multi-Client incl. TROVIS-VIEW | 0.80 s |
+| Multi-Client without TROVIS-VIEW | 0.20 s |
 | Custom | Enter 0–10 s |
 
-New controller profiles start with **Multi-client without TROVIS-VIEW**. Selecting **Custom**
-keeps the current window as a starting point. Editing the window directly also selects
-**Custom**. When a profile is opened, the selector reflects its saved window.
+New installations start with **Multi-Client without TROVIS-VIEW**. Selecting **Custom** opens
+**Advanced timing settings** and keeps the current window as a starting point. Selecting **Auto**
+collapses that section. Auto uses fixed windows for the two ports and preserves the profile's saved
+window for use with manual scheduling.
 
-The seven **Advanced communication settings** belong to the controller profile, so each
-controller or adapter can have its own values. Changing the scheduling preset edits only the
-window. Retry limits have their own controls.
+The other **Advanced timing settings** belong to the controller profile. Retry limits have their
+own controls.
 
 | Advanced setting | Default | Adjust when |
 |---|---:|---|
@@ -125,6 +142,8 @@ Infrastructure settings are deliberately separate:
 |---|---:|---|
 | `LISTEN_ADDRESS` | `0.0.0.0` | `--listen-host` |
 | `LISTEN_PORT` | `7112` | `--listen-port` |
+| `TROVIS_VIEW_AUTO` | `0` (disabled) | `--trovis-view-auto` |
+| `TROVIS_VIEW_PORT` | `7113` | `--trovis-view-port` |
 | `ADMIN_ADDRESS` | `127.0.0.1` | `--admin-host` |
 | `ADMIN_PORT` | `8080` | `--admin-port` |
 | `GATEWAY_CONFIG_PATH` | `/data/config.json` | `--config-path` |

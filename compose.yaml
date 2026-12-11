@@ -7,10 +7,13 @@ services:
     restart: unless-stopped
     ports:
       - "7112:7112"
+      # - "7113:7113"  # Publish the dedicated port before enabling Auto in the web UI.
       - "8083:8080"
     environment:
       LISTEN_ADDRESS: 0.0.0.0
       LISTEN_PORT: 7112
+      # TROVIS_VIEW_AUTO: "1"
+      # TROVIS_VIEW_PORT: 7113
       ADMIN_ADDRESS: 0.0.0.0
       ADMIN_PORT: 8080
       GATEWAY_CONFIG_PATH: /data/config.json

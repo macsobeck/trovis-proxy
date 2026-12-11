@@ -143,8 +143,8 @@ für die Verbindung vom Modbus Proxy zum Regler ein:
    mit dem tatsächlichen Regler übereinstimmen.
 5. Speichern Sie optional den Zugriffsschlüssel. Er verbleibt im Pass-through-Modus und wird nicht
    in den Modbus-Datenverkehr eingefügt.
-6. Wählen Sie unter **Client scheduling** die Option **Multi-client incl. TROVIS-VIEW**,
-   wenn Sie TROVIS-VIEW einsetzen, oder **Multi-client without TROVIS-VIEW** für zyklische
+6. Wählen Sie unter **Anfragesteuerung im Proxy** die Option **Multi-Client incl. TROVIS-VIEW**,
+   wenn Sie TROVIS-VIEW einsetzen, oder **Multi-Client without TROVIS-VIEW** für zyklische
    Abfragen etwa aus Home Assistant und Node-RED. Unter **Custom** geben Sie eine eigene Dauer ein.
 7. Wenn Regler oder Adapter andere Timing-Werte benötigen, öffnen Sie **Advanced communication
    settings**. Der **Total timeout** von `16 s` umfasst auch die Wartezeit in der Warteschlange.
@@ -187,6 +187,19 @@ im aktiven Reglerprofil konfigurierte Stationsadresse.
 
 Erlauben Sie eingehenden TCP-Verkehr auf Port `7112` in der Host-Firewall nur von den Systemen,
 auf denen Ihre Client-Anwendungen laufen.
+
+### Optionaler eigener Port für TROVIS-VIEW
+
+Wählen Sie unter **Anfragesteuerung im Proxy** den Eintrag **Mehrere Clients automatisch
+(empfohlen)** und speichern Sie. Entfernen Sie in `compose.yaml` das Kommentarzeichen vor
+`"7113:7113"` unter `ports` und führen Sie `docker compose up -d` aus. Ist der Port bereits
+veröffentlicht, übernehmen Sie die gespeicherten Einstellungen mit `docker compose restart
+trovis-proxy`. Verwenden Sie in TROVIS-VIEW den Port `7113` des Docker-Hosts. Andere Clients
+verwenden weiter `7112`.
+
+Für abweichende Ports passen Sie die Felder in der Weboberfläche und die Container-Ports
+in `compose.yaml` vor dem Neustart an. Details stehen unter
+[TROVIS-VIEW-Automatik](configuration.md#trovis-view-auto-mode).
 
 ## 11. Betrieb prüfen
 

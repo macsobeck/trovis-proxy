@@ -8,13 +8,14 @@ darunter Modelle der Baureihe SAMSON TROVIS 5573-1xxx. Er stellt den Anwendungen
 Modbus-TCP-Endpunkt bereit und verbindet sich über Modbus TCP, RTU-over-TCP oder Serial RTU
 mit dem Regler.
 
-> **Neu in 1.2.5**
+> **Neu in 1.2.6**
 >
-> - **glibc-Sicherheitsupdate.** Die Docker-Images für AMD64 und ARM64 enthalten Debians
->   korrigiertes Paket `libc6` für CVE-2026-136270 und CVE-2026-84243. Der Build prüft,
->   ob mindestens Version `2.41-12+deb13u6` installiert ist.
+> - **TROVIS-VIEW-Automatik.** Ein optionaler Modbus-TCP-Port (Standard `7113`) weist
+>   TROVIS-VIEW das längere Sequenzfenster zu. Polling-Clients behalten ihr eigenes Timing.
+> - **Einklappbare Regler-Einstellungen.** Die **Anfragesteuerung im Proxy** steht direkt unter **Profil**.
+>   Der Browser merkt sich, welche Bereiche eingeklappt sind.
 >
-> Einzelheiten stehen im [Changelog](CHANGELOG.md#125---2026-12-09).
+> Einzelheiten stehen im [Changelog](CHANGELOG.md#unreleased).
 
 ```text
 Client-Anwendung → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → Regler
@@ -76,9 +77,9 @@ weiteren Stärken entwickelt:
 - **Kontrollierte Wartungspausen:** Die Weiterleitung kann angehalten werden, ohne den Dienst zu
   stoppen. Neue und bereits wartende Anfragen werden mit der Modbus-Ausnahme `0x0B` abgewiesen;
   aktive Anfragen werden sicher beendet und nichts wird zur späteren Ausführung gespeichert.
-- **Client-Sequenzfenster:** Wählen Sie **Multi-client incl. TROVIS-VIEW**,
-  **Multi-client without TROVIS-VIEW** oder **Custom**. Das Timing für Regler und Adapter steht
-  unter **Advanced communication settings**. Details stehen in der
+- **Anfragesteuerung im Proxy:** Wählen Sie **Mehrere Clients automatisch (empfohlen)** für
+  einen eigenen TROVIS-VIEW-Port mit separatem Timing oder eine manuelle Voreinstellung.
+  Das Timing für Regler und Adapter steht unter **Erweiterte Timing-Einstellungen**. Details stehen in der
   [Timing-Konfiguration](docs/gateway/configuration.md#timing-presets).
 - **Geschützte Schreibvorgänge:** Schreibvorgänge werden nach einem uneindeutigen Ergebnis niemals
   wiederholt. Dadurch sinkt das Risiko unbeabsichtigter Konfigurationsänderungen.
@@ -96,9 +97,9 @@ weiteren Stärken entwickelt:
 
 ### Reglerverbindung
 
-![Reglerprofil des TROVIS Modbus Proxy mit Timing-Voreinstellung und Client-Sequenzfenster](docs/images/controller-connection.png)
+![Reglerprofil des TROVIS Modbus Proxy mit automatischer Voreinstellung und beiden Ports](docs/images/controller-connection.png)
 
-*Client-Steuerung mit der Voreinstellung für mehrere Clients ohne TROVIS-VIEW und den erweiterten Kommunikationseinstellungen.*
+*Anfragesteuerung im Auto-Modus mit dem Port für andere Clients und dem TROVIS-VIEW-Port.*
 
 *Beide Screenshots verwenden ein Beispielprofil und einen Beispiel-Hostnamen.*
 

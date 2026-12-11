@@ -7,6 +7,17 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Add optional TROVIS-VIEW auto mode on a dedicated Modbus TCP port (default `7113`).
+  Its clients use a 0.80 s sequence window and share the controller connection with clients
+  on the main listener.
+
+### Changed
+
+- Move **Proxy scheduling** below **Profile**, with editable listener ports in Auto mode.
+  Save listener changes for the next restart. The browser remembers which sections are open.
+
 ## [1.2.5] - 2026-12-09
 
 ### Security

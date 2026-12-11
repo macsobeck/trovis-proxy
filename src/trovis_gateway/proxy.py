@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 
+from .config import TROVIS_VIEW_SEQUENCE_WINDOW_S
 from .metrics import GatewayMetrics
 from .protocol import encode_tcp_adu, exception_pdu, read_tcp_adu
 from .store import ConfigStore
@@ -22,37 +24,71 @@ class ModbusProxy:
         router: UpstreamRouter,
         metrics: GatewayMetrics,
         trace: GatewayTrace,
+        trovis_view_port: int | None = None,
     ) -> None:
         self.host = host
         self.port = port
+        self.trovis_view_port = trovis_view_port
+        self.sequence_window_s: float | None = None
         self.store = store
         self.router = router
         self.metrics = metrics
         self.trace = trace
         self._server: asyncio.Server | None = None
+        self._trovis_view_server: asyncio.Server | None = None
         self._next_client_id = 1
         self._logger = logging.getLogger("trovis_gateway.proxy")
 
     @property
     def bound_port(self) -> int | None:
-        if self._server is None or not self._server.sockets:
+        return self._bound_port(self._server)
+
+    @property
+    def bound_trovis_view_port(self) -> int | None:
+        return self._bound_port(self._trovis_view_server)
+
+    @staticmethod
+    def _bound_port(server: asyncio.Server | None) -> int | None:
+        if server is None or not server.sockets:
             return None
-        return int(self._server.sockets[0].getsockname()[1])
+        return int(server.sockets[0].getsockname()[1])
 
     async def start(self) -> None:
-        self._server = await asyncio.start_server(self._handle_client, self.host, self.port)
+        self._server = await asyncio.start_server(
+            partial(self._handle_client, sequence_window_s=self.sequence_window_s),
+            self.host,
+            self.port,
+            start_serving=False,
+        )
+        try:
+            if self.trovis_view_port is not None:
+                self._trovis_view_server = await asyncio.start_server(
+                    partial(self._handle_client, sequence_window_s=TROVIS_VIEW_SEQUENCE_WINDOW_S),
+                    self.host,
+                    self.trovis_view_port,
+                    start_serving=False,
+                )
+                await self._trovis_view_server.start_serving()
+            await self._server.start_serving()
+        except BaseException:
+            await self.close()
+            raise
 
     async def close(self) -> None:
-        if self._server is not None:
-            self._server.close()
-            await self._server.wait_closed()
-            self._server = None
+        servers = [item for item in (self._server, self._trovis_view_server) if item is not None]
+        self._server = self._trovis_view_server = None
+        for server in servers:
+            server.close()
+        for server in servers:
+            await server.wait_closed()
         await self.router.close()
 
     async def _handle_client(
         self,
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
+        *,
+        sequence_window_s: float | None = None,
     ) -> None:
         client_id = self._next_client_id
         self._next_client_id += 1
@@ -88,6 +124,7 @@ class ModbusProxy:
                             pdu=request.pdu,
                             profile=profile,
                             forwarding_allowed=self.store.forwarding_enabled,
+                            sequence_window_s=sequence_window_s,
                         )
                     except UpstreamRequestError:
                         response_pdu = exception_pdu(request.pdu, 0x0B)

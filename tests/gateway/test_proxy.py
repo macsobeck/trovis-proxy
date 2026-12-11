@@ -1011,6 +1011,107 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
         await writer_a.wait_closed()
         await writer_b.wait_closed()
 
+    async def test_dedicated_trovis_view_port_uses_each_owners_sequence_window(self) -> None:
+        self.proxy.trovis_view_port = 0
+        requests: list[bytes] = []
+        upstream_connections = 0
+        now = 100.0
+
+        async def controller(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            nonlocal upstream_connections
+            upstream_connections += 1
+            while True:
+                pdu = decode_rtu_adu(await reader.readexactly(8), 12)
+                requests.append(pdu)
+                writer.write(encode_rtu_adu(12, b"\x03\x02" + pdu[1:3]))
+                await writer.drain()
+
+        def read_register(address: int) -> bytes:
+            return bytes((3, 0, address, 0, 1))
+
+        async def request(
+            reader: asyncio.StreamReader,
+            writer: asyncio.StreamWriter,
+            address: int,
+        ) -> None:
+            writer.write(encode_tcp_adu(address, 7, read_register(address)))
+            await writer.drain()
+            reply = await read_tcp_adu(reader)
+            self.assertEqual(reply, ModbusTcpAdu(address, 7, bytes((3, 2, 0, address))))
+
+        profile = {
+            "timing": {
+                "response_timeout_s": 1,
+                "total_request_timeout_s": 3,
+                "minimum_request_interval_s": 0,
+                "client_burst_idle_s": 0.2,
+                "connect_settle_delay_s": 0,
+                "reconnect_delay_s": 0,
+                "max_connection_age_s": 0,
+            },
+        }
+        await self.start_rtu_controller(controller, **profile)
+        self.assertNotEqual(self.proxy.bound_port, self.proxy.bound_trovis_view_port)
+        poll_reader, poll_writer = await asyncio.open_connection("127.0.0.1", self.proxy.bound_port)
+        tv_reader, tv_writer = await asyncio.open_connection(
+            "127.0.0.1", self.proxy.bound_trovis_view_port
+        )
+
+        try:
+            async with asyncio.timeout(4):
+                with patch("trovis_gateway.upstream.monotonic", new=lambda: now):
+                    await request(tv_reader, tv_writer, 1)
+                    now += 0.35
+                    async with asyncio.TaskGroup() as tasks:
+                        waiting = tasks.create_task(request(poll_reader, poll_writer, 3))
+                        while self.metrics.snapshot()["queue_depth"] == 0 and not waiting.done():
+                            await asyncio.sleep(0.001)
+                        self.assertEqual(requests, [read_register(1)])
+                        self.assertFalse(waiting.done())
+                        await request(tv_reader, tv_writer, 2)
+                        self.assertFalse(waiting.done())
+                        tv_writer.close()
+                        await tv_writer.wait_closed()
+                        await waiting
+
+                    # A waiting TROVIS-VIEW request respects the polling owner's 0.20 s window.
+                    now += 0.35
+                    tv_reader, replacement = await asyncio.open_connection(
+                        "127.0.0.1", self.proxy.bound_trovis_view_port
+                    )
+                    try:
+                        await request(tv_reader, replacement, 4)
+                    finally:
+                        replacement.close()
+                        await replacement.wait_closed()
+        finally:
+            # Close the connections before the test fixture closes its listeners.
+            poll_writer.close()
+            tv_writer.close()
+            await poll_writer.wait_closed()
+            await tv_writer.wait_closed()
+
+        self.assertEqual(requests, [read_register(item) for item in (1, 2, 3, 4)])
+        self.assertEqual(upstream_connections, 1)
+        self.assertEqual(self.metrics.snapshot()["timeouts"], 0)
+        self.assertEqual(self.store.active_profile().timing.client_burst_idle_s, 0.2)
+
+    async def test_unavailable_trovis_view_port_closes_main_listener(self) -> None:
+        async def close_connection(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            writer.close()
+            await writer.wait_closed()
+
+        occupied = await asyncio.start_server(close_connection, "127.0.0.1", 0)
+        async with occupied:
+            assert occupied.sockets
+            self.proxy.trovis_view_port = occupied.sockets[0].getsockname()[1]
+            with self.assertRaises(OSError):
+                await self.proxy.start()
+        self.assertIsNone(self.proxy.bound_port)
+        self.assertIsNone(self.proxy.bound_trovis_view_port)
+
     async def test_scheduling_windows_across_short_and_long_client_pauses(self) -> None:
         first = bytes.fromhex("0300000001")
         follow_up = bytes.fromhex("0300010001")

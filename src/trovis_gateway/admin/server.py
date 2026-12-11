@@ -12,16 +12,24 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .. import __version__
-from ..config import ControllerProfile, InfrastructureSettings
+from ..config import ControllerProfile, InfrastructureSettings, ListenerSettings
 from ..connection_test import test_connection
 from ..metrics import GatewayMetrics
 from ..store import ConfigStore, public_profile
 
 STATIC_ROOT = Path(__file__).parent / "static"
 MAX_JSON_BYTES = 256 * 1024
+
+
+class SettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile: dict[str, Any]
+    profile_id: str | None = None
+    listener_settings: ListenerSettings | None = None
 
 
 class AdminServer:
@@ -80,7 +88,13 @@ class AdminHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
         if path == "/api/config":
-            self._json(HTTPStatus.OK, self.admin.store.public_document())
+            settings = self.admin.store.listener_settings()
+            document = self.admin.store.public_document()
+            document["listener_settings"] = (
+                settings.model_dump() if settings else self.admin.settings.listener_document()
+            )
+            document["listener_restart_required"] = self._restart_required(settings)
+            self._json(HTTPStatus.OK, document)
             return
         if path == "/api/status":
             active = self.admin.store.active_profile()
@@ -89,11 +103,18 @@ class AdminHandler(BaseHTTPRequestHandler):
                 HTTPStatus.OK,
                 {
                     "version": __version__,
+                    "listener_restart_required": self._restart_required(
+                        self.admin.store.listener_settings()
+                    ),
                     "forwarding_enabled": forwarding_enabled,
                     "listener": {
                         "address": self.admin.settings.listen_host,
                         "port": self.admin.settings.listen_port,
                     },
+                    "trovis_view_listener": {
+                        "address": self.admin.settings.listen_host,
+                        "port": self.admin.settings.trovis_view_port,
+                    } if self.admin.settings.trovis_view_auto else None,
                     "active_profile": public_profile(active) if active else None,
                     "metrics": self.admin.metrics.snapshot(),
                 },
@@ -171,6 +192,9 @@ class AdminHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:
         path = urlsplit(self.path).path
+        if path == "/api/settings":
+            self._save_settings()
+            return
         parts = path.strip("/").split("/")
         if len(parts) != 3 or parts[:2] != ["api", "profiles"]:
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
@@ -180,6 +204,34 @@ class AdminHandler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.OK, public_profile(profile))
         except (ValidationError, ValueError, json.JSONDecodeError) as exc:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+
+    def _restart_required(self, settings: ListenerSettings | None) -> bool:
+        live = self.admin.settings.listener_document()
+        return settings is not None and settings.model_dump() != live
+
+    def _save_settings(self) -> None:
+        if self.headers.get_content_type() != "application/json":
+            self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "expected application/json"})
+            return
+        try:
+            update = SettingsUpdate.model_validate(self._read_json())
+            settings = update.listener_settings
+            if settings is not None and (
+                settings.other_clients_port == self.admin.settings.admin_port
+                or (settings.trovis_view_auto
+                    and settings.trovis_view_port == self.admin.settings.admin_port)
+            ):
+                raise ValueError("client ports must differ from the admin port")
+            profile = self.admin.store.upsert_profile(
+                update.profile, update.profile_id, listener_settings=settings,
+            )
+        except (ValidationError, ValueError) as exc:
+            self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+        except OSError:
+            self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "could not save proxy settings"})
+            return
+        self._json(HTTPStatus.OK, public_profile(profile))
 
     def do_DELETE(self) -> None:
         path = urlsplit(self.path).path

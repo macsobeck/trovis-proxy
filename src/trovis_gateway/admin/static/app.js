@@ -17,11 +17,13 @@ const schedulingWindows = {
   "trovis-view": .8
 };
 const schedulingDescriptions = {
+  auto: "autoPresetHelp",
   polling: "pollingHelp",
   "trovis-view": "trovisViewHelp",
   custom: "customHelp"
 };
-let config = { forwarding_enabled: true, active_profile_id: null, profiles: [] };
+const defaultListeners = { other_clients_port: 7112, trovis_view_port: 7113, trovis_view_auto: false };
+let config = { forwarding_enabled: true, active_profile_id: null, profiles: [], listener_settings: defaultListeners };
 let selectedId = null;
 let forwardingRequestInFlight = false;
 let statusRequestId = 0;
@@ -67,8 +69,27 @@ function target(profile) { return profile.transport === "serial_rtu" ? profile.s
 function number(id) { return Number($(id).value); }
 
 function showSchedulingPreset(preset) {
+  const auto = preset === "auto";
   $("timing-preset").value = preset;
+  $("client-port-fields").classList.toggle("hidden", !auto);
+  $("main-client-port").disabled = !auto;
+  $("trovis-view-port").disabled = !auto;
+  $("client-burst-idle").readOnly = auto;
+  if (auto) $("client-burst-idle").value = schedulingWindows.polling;
+  validateClientPorts();
   showMessage("timing-preset-description", schedulingDescriptions[preset]);
+  showMessage("client-window-help", auto ? "autoWindowHelp" : "manualWindowHelp");
+}
+
+function validateClientPorts() {
+  const port = $("trovis-view-port");
+  const duplicate = !port.disabled && port.value !== "" && number(port.id) === number("main-client-port");
+  port.setCustomValidity(duplicate ? t("distinctPortHelp") : "");
+}
+
+function loadListenerPorts() {
+  $("main-client-port").value = config.listener_settings.other_clients_port;
+  $("trovis-view-port").value = config.listener_settings.trovis_view_port;
 }
 
 function loadTiming(timing) {
@@ -78,7 +99,8 @@ function loadTiming(timing) {
   const windowSeconds = timing.client_burst_idle_s ?? .8;
   $("client-burst-idle").value = windowSeconds;
   const preset = Object.keys(schedulingWindows).find(name => schedulingWindows[name] === windowSeconds);
-  showSchedulingPreset(preset ?? "custom");
+  const auto = config.listener_settings.trovis_view_auto;
+  showSchedulingPreset(auto ? "auto" : (preset ?? "custom"));
 }
 
 function selectProfile(id) {
@@ -101,6 +123,7 @@ function selectProfile(id) {
   $("data-bits").value = profile.serial.data_bits;
   $("parity").value = profile.serial.parity;
   $("stop-bits").value = profile.serial.stop_bits;
+  loadListenerPorts();
   loadTiming(profile.timing);
   $("read-retries").value = profile.retry.read_retries;
   $("write-retries").value = profile.retry.write_retries;
@@ -115,6 +138,7 @@ function newProfile() {
   $("profile-id").value = ""; $("port").value = 502; $("upstream-unit-id").value = 247;
   $("transport").value = "rtu_over_tcp";
   $("baudrate").value = defaults.serial.baudrate; $("data-bits").value = 8; $("parity").value = "N"; $("stop-bits").value = 1;
+  loadListenerPorts();
   loadTiming(defaults.timing);
   $("read-retries").value = defaults.retry.read_retries; $("write-retries").value = defaults.retry.write_retries;
   showMessage("key-state", "keyNotConfigured");
@@ -123,6 +147,10 @@ function newProfile() {
 }
 
 function payload() {
+  const savedProfile = config.profiles.find(profile => profile.id === selectedId);
+  const windowSeconds = $("timing-preset").value === "auto"
+    ? savedProfile?.timing.client_burst_idle_s ?? schedulingWindows.polling
+    : number("client-burst-idle");
   return {
     name: $("name").value.trim(), description: $("description").value.trim(), transport: $("transport").value,
     host: $("host").value.trim(), port: number("port"), upstream_unit_id: number("upstream-unit-id"),
@@ -131,7 +159,7 @@ function payload() {
     serial: { device: $("serial-device").value.trim(), baudrate: number("baudrate"), data_bits: number("data-bits"), parity: $("parity").value, stop_bits: number("stop-bits") },
     timing: {
       ...Object.fromEntries(Object.entries(communicationTimingFields).map(([key, id]) => [key, number(id)])),
-      client_burst_idle_s: number("client-burst-idle")
+      client_burst_idle_s: windowSeconds
     },
     retry: { read_retries: number("read-retries"), write_retries: number("write-retries") }
   };
@@ -152,14 +180,27 @@ function message(render, error = false) {
 async function saveProfile(event) {
   event.preventDefault(); message(() => t("saving"));
   try {
-    const id = $("profile-id").value;
-    const customWindow = $("timing-preset").value === "custom";
-    const saved = await api(id ? `/api/profiles/${id}` : "/api/profiles", { method: id ? "PUT" : "POST", body: JSON.stringify(payload()) });
+    const preset = $("timing-preset").value;
+    const currentListeners = config.listener_settings;
+    const listeners = preset === "auto" ? {
+      other_clients_port: number("main-client-port"),
+      trovis_view_port: number("trovis-view-port"),
+      trovis_view_auto: true,
+    } : { ...currentListeners, trovis_view_auto: false };
+    const listenerChanged = Object.keys(listeners).some(key => listeners[key] !== currentListeners[key]);
+    const saved = await api("/api/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        profile_id: selectedId,
+        profile: payload(),
+        ...(listenerChanged ? { listener_settings: listeners } : {}),
+      }),
+    });
     selectedId = saved.id;
     await loadConfig(false);
     selectProfile(saved.id);
-    if (customWindow) showSchedulingPreset("custom");
-    message(() => t("saved"));
+    if (preset === "custom") showSchedulingPreset("custom");
+    message(() => t(config.listener_restart_required ? "savedListenerRestartRequired" : "saved"));
   } catch (error) { message(() => t("saveFailed", { detail: error.message }), true); }
 }
 
@@ -214,6 +255,13 @@ async function refreshStatus() {
     $("proxy-badge").classList.toggle("status-indicator-ok", status.forwarding_enabled);
     $("proxy-badge").classList.toggle("status-indicator-paused", !status.forwarding_enabled);
     $("listener").textContent = `${status.listener.address}:${status.listener.port}`;
+    const trovisViewListener = status.trovis_view_listener;
+    $("trovis-view-listener-row").classList.toggle("hidden", !trovisViewListener);
+    if (trovisViewListener) {
+      $("trovis-view-listener").textContent = `${trovisViewListener.address}:${trovisViewListener.port}`;
+    }
+    if (status.listener_restart_required) showMessage("listener-status-message", "listenerRestartRequired");
+    else showText("listener-status-message", "");
     $("requests").textContent = metrics.requests; $("clients").textContent = metrics.downstream_clients; $("queue").textContent = metrics.queue_depth; $("retries").textContent = metrics.retries; $("timeouts").textContent = metrics.timeouts; $("reconnects").textContent = metrics.reconnects;
     showText("active-profile-name", () => active ? active.name : t("noActiveProfile"));
     if (active) {
@@ -227,6 +275,8 @@ async function refreshStatus() {
     if (requestId !== statusRequestId) return;
     $("health-dot").classList.remove("ok", "paused");
     showMessage("health-label", "unavailable");
+    $("trovis-view-listener-row").classList.add("hidden");
+    showText("listener-status-message", "");
   }
 }
 
@@ -275,16 +325,39 @@ async function saveForwardingState() {
 
 document.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 $("reset-counters").addEventListener("click", resetCounters);
-$("new-profile").addEventListener("click", newProfile); $("profile-form").addEventListener("submit", saveProfile);
+$("new-profile").addEventListener("click", () => {
+  $("profile-panel").open = true;
+  newProfile();
+}); $("profile-form").addEventListener("submit", saveProfile);
 $("transport").addEventListener("change", transportChanged); $("test-profile").addEventListener("click", testProfile); $("activate-profile").addEventListener("click", activateProfile); $("delete-profile").addEventListener("click", deleteProfile);
 $("forwarding-toggle").addEventListener("change", saveForwardingState);
 $("timing-preset").addEventListener("change", event => {
   const preset = event.target.value;
-  if (preset !== "custom") $("client-burst-idle").value = schedulingWindows[preset];
+  if (preset !== "custom" && preset !== "auto") $("client-burst-idle").value = schedulingWindows[preset];
+  if (preset === "auto" || preset === "custom") $("advanced-timing").open = preset === "custom";
   showSchedulingPreset(preset);
 });
+$("main-client-port").addEventListener("input", validateClientPorts);
+$("trovis-view-port").addEventListener("input", validateClientPorts);
 $("client-burst-idle").addEventListener("input", () => showSchedulingPreset("custom"));
-$("advanced-timing").addEventListener("invalid", () => { $("advanced-timing").open = true; }, true);
+for (const panel of document.querySelectorAll("details[data-remember-panel]")) {
+  const key = "trovis-proxy-panel-" + panel.id;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved !== null) panel.open = saved === "open";
+  } catch (_) { /* Browser storage can be unavailable. */ }
+  panel.addEventListener("toggle", () => {
+    try { localStorage.setItem(key, panel.open ? "open" : "closed"); }
+    catch (_) { /* The panel still works without browser storage. */ }
+  });
+}
+$("profile-form").addEventListener("invalid", event => {
+  let panel = event.target.closest("details[data-remember-panel]");
+  while (panel) {
+    panel.open = true;
+    panel = panel.parentElement.closest("details[data-remember-panel]");
+  }
+}, true);
 $("toggle-key").addEventListener("click", () => {
   const input = $("access-key");
   input.type = input.type === "text" ? "password" : "text";

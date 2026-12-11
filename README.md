@@ -8,13 +8,14 @@ controllers, including the SAMSON TROVIS 5573-1xxx series. It provides a stable 
 for Smart Home Applications and connects to the controller through Modbus TCP, RTU-over-TCP, or
 Serial RTU.
 
-> **What’s new in 1.2.5**
+> **What’s new in 1.2.6**
 >
-> - **glibc security update.** Both AMD64 and ARM64 Docker images include Debian’s
->   corrected `libc6` package for CVE-2026-136270 and CVE-2026-84243. The build checks
->   for version `2.41-12+deb13u6` or later.
+> - **TROVIS-VIEW auto mode.** Enable a dedicated Modbus TCP port (default `7113`)
+>   under **Proxy scheduling** to apply the longer window for TROVIS-VIEW automatically.
+> - **Collapsible controller settings.** **Proxy scheduling** sits below **Profile**.
+>   The browser remembers which sections are collapsed.
 >
-> See the [changelog](CHANGELOG.md#125---2026-12-09) for details.
+> See the [changelog](CHANGELOG.md#unreleased) for details.
 
 ```text
 Client application → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → controller
@@ -69,9 +70,9 @@ strengths:
 - **Controlled maintenance pauses:** Forwarding can be paused without stopping the service. New
   and already queued requests are rejected with Modbus exception `0x0B`; active requests finish
   safely, and nothing is stored for later execution.
-- **Client scheduling:** Choose **Multi-client incl. TROVIS-VIEW**,
-  **Multi-client without TROVIS-VIEW**, or **Custom**. **Advanced communication settings**
-  control timing for the controller and adapter.
+- **Proxy scheduling:** Choose **Multi-Client Auto (recommended)** to give TROVIS-VIEW its
+  own port and timing, or choose a manual preset. **Advanced timing settings** controls the
+  timing for the controller and adapter.
   See [timing configuration](docs/gateway/configuration.md#timing-presets).
 - **Protected write operations:** Writes are never repeated after an ambiguous result, reducing
   the risk of unintended configuration changes.
@@ -89,9 +90,9 @@ strengths:
 
 ### Controller connection
 
-![TROVIS Modbus Proxy controller profile showing the scheduling preset and client sequence window](docs/images/controller-connection.png)
+![TROVIS Modbus Proxy controller profile showing the Auto scheduling preset and both listener ports](docs/images/controller-connection.png)
 
-*Client scheduling with the Multi-client without TROVIS-VIEW preset and advanced communication settings.*
+*Proxy scheduling in Auto mode with the other clients port and the TROVIS-VIEW port.*
 
 *Both screenshots use an example profile and host name.*
 
