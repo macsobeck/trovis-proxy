@@ -10,12 +10,15 @@ mit dem Regler.
 
 > **Neu in 1.2.6**
 >
-> - **TROVIS-VIEW-Automatik.** Ein optionaler Modbus-TCP-Port (Standard `7113`) weist
->   TROVIS-VIEW das längere Sequenzfenster zu. Polling-Clients behalten ihr eigenes Timing.
+> - **TROVIS-VIEW-Automatik.** TROVIS-VIEW kann einen eigenen Modbus-TCP-Port (Standard `7113`)
+>   mit einem Sequenzfenster von 0,80 s nutzen. Polling-Clients verwenden den Hauptport
+>   (Standard `7112`) mit 0,20 s. Beide Ports teilen sich dieselbe Reglerverbindung.
+>   Nach der Einrichtung des Auto-Modus können Sie TROVIS-VIEW verbinden, ohne jedes Mal
+>   manuell zu einem Profil mit längerem Sequenzfenster zu wechseln.
 > - **Einklappbare Regler-Einstellungen.** Die **Anfragesteuerung im Proxy** steht direkt unter **Profil**.
 >   Der Browser merkt sich, welche Bereiche eingeklappt sind.
 >
-> Einzelheiten stehen im [Changelog](CHANGELOG.md#unreleased).
+> Einzelheiten stehen im [Changelog zu 1.2.6](CHANGELOG.md#126---2026-12-12).
 
 ```text
 Client-Anwendung → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → Regler
@@ -101,7 +104,8 @@ weiteren Stärken entwickelt:
 
 *Anfragesteuerung im Auto-Modus mit dem Port für andere Clients und dem TROVIS-VIEW-Port.*
 
-*Beide Screenshots verwenden ein Beispielprofil und einen Beispiel-Hostnamen.*
+*Beide Screenshots zeigen ein Beispielprofil und einen Beispiel-Hostnamen. Die Zähler in der
+Statusübersicht zeigen Beispielwerte.*
 
 ![USR-Adapter für transparenten RTU-over-TCP-Betrieb](docs/images/usr-adapter-settings.png)
 
@@ -125,7 +129,12 @@ docker compose up -d
 Öffnen Sie `http://localhost:8083/`. Die Standarddatei `compose.yaml` lädt
 `docker.io/macsobeck/trovis-proxy:latest`; sie erstellt das `Dockerfile` des Repositorys nicht neu
 und benötigt keine Anmeldung bei einer Registry. Der Container läuft mit UID/GID `1000:1000` und
-veröffentlicht den TROVIS-VIEW-Listener auf Port `7112`.
+veröffentlicht den Modbus-Hauptport `7112`.
+
+Für den eigenen TROVIS-VIEW-Port veröffentlichen Sie TCP-Port `7113` in Compose und wählen
+unter **Anfragesteuerung im Proxy** den Eintrag **Mehrere Clients automatisch (empfohlen)**.
+Speichern Sie die Einstellungen und starten Sie den Proxy neu. Details stehen in der
+[Docker-Anleitung für den eigenen Port](docs/gateway/installation.de.md#optionaler-eigener-port-für-trovis-view).
 
 **Docker Scout und CVE-2026-148636.** Scout meldet den Befund für Debians Quellpaket
 `perl`. Beide Docker-Images für `1.2.5` (AMD64 und ARM64) enthalten `perl-base` aus
@@ -150,8 +159,9 @@ trovis-gateway --listen-host 0.0.0.0 --listen-port 7112 \
 
 Erstellen Sie ein Reglerprofil, testen Sie dessen Transportverbindung und aktivieren Sie es. Der
 Verbindungstest öffnet ausschließlich den konfigurierten Transport und sendet keine erfundene
-Modbus-Registeranfrage. Listener-Adresse und -Port sind Infrastruktureinstellungen aus
-Umgebungsvariablen oder CLI-Argumenten und keine Felder des Reglerprofils.
+Modbus-Registeranfrage. Umgebungsvariablen und CLI-Argumente liefern die Anfangswerte für die
+Listener. Die unter **Anfragesteuerung im Proxy** gespeicherten Ports gelten für den gesamten
+Proxy und werden beim Neustart übernommen.
 
 Profildaten bleiben im Host-Verzeichnis `./data` gespeichert und erscheinen im Docker-Container
 als `/data/config.json` mit dem Modus `0600`. Ein gespeicherter Zugriffsschlüssel wird in API und

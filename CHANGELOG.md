@@ -7,16 +7,24 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-12
+
 ### Added
 
-- Add optional TROVIS-VIEW auto mode on a dedicated Modbus TCP port (default `7113`).
-  Its clients use a 0.80 s sequence window and share the controller connection with clients
-  on the main listener.
+- Add **Multi-Client Auto (recommended)** with an optional dedicated TROVIS-VIEW listener
+  (default `7113`). It uses a 0.80 s sequence window. Clients on the main listener (default
+  `7112`) use a 0.20 s window. Both listeners share the controller connection and request queue.
+- Show both active listeners on the status page in Auto mode and indicate when saved listener
+  settings require a restart.
 
 ### Changed
 
-- Move **Proxy scheduling** below **Profile**, with editable listener ports in Auto mode.
-  Save listener changes for the next restart. The browser remembers which sections are open.
+- Move **Proxy scheduling** below **Profile** and group the controller settings into collapsible
+  sections. The browser remembers which sections are open.
+- Let operators configure the listener ports in Auto mode. Saved port settings take effect
+  when the proxy restarts.
+- Update the English and German READMEs with Auto mode, Docker port instructions, and screenshots
+  showing an example profile and host name.
 
 ## [1.2.5] - 2026-12-09
 
@@ -180,7 +188,8 @@ semantic versioning.
 - Hardened the runtime image by upgrading operating-system packages, updating and removing the
   build-time package installer, and running the service as an unprivileged user.
 
-[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.5...HEAD
+[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.6...HEAD
+[1.2.6]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/macsobeck/trovis-proxy/compare/32bc056...v1.2.3

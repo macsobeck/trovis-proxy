@@ -10,12 +10,15 @@ Serial RTU.
 
 > **What’s new in 1.2.6**
 >
-> - **TROVIS-VIEW auto mode.** Enable a dedicated Modbus TCP port (default `7113`)
->   under **Proxy scheduling** to apply the longer window for TROVIS-VIEW automatically.
+> - **TROVIS-VIEW auto mode.** Give TROVIS-VIEW a dedicated Modbus TCP port (default `7113`)
+>   with a 0.80 s sequence window. Polling clients use the main port (default `7112`)
+>   with a 0.20 s window. Both ports share the same controller connection.
+>   Once Auto mode is configured, you can connect with TROVIS-VIEW without manually switching
+>   to a profile with a longer sequence window each time.
 > - **Collapsible controller settings.** **Proxy scheduling** sits below **Profile**.
 >   The browser remembers which sections are collapsed.
 >
-> See the [changelog](CHANGELOG.md#unreleased) for details.
+> See the [1.2.6 changelog](CHANGELOG.md#126---2026-12-12) for details.
 
 ```text
 Client application → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → controller
@@ -94,11 +97,11 @@ strengths:
 
 *Proxy scheduling in Auto mode with the other clients port and the TROVIS-VIEW port.*
 
-*Both screenshots use an example profile and host name.*
+*Both screenshots show an example profile and host name. The status counters show sample values.*
 
 ![USR adapter configured for transparent RTU-over-TCP operation](docs/images/usr-adapter-settings.png)
 
-*USR adapter example: Socket A uses `TCP Server`, protocol mode `None`, and local port `7112`.*
+*Adapter example e.g. USR-TCP232-E2 adapter: Socket A uses `TCP Server`, protocol mode `None`, and local port `7112`.*
 
 ## Quick start with Docker or Python
 
@@ -116,8 +119,12 @@ docker compose up -d
 
 Open `http://localhost:8083/`. The standard `compose.yaml` pulls
 `docker.io/macsobeck/trovis-proxy:latest`; it does not build the repository's `Dockerfile` and
-requires no registry login. The container runs with UID/GID `1000:1000` and publishes the
-TROVIS-VIEW listener on port `7112`.
+requires no registry login. The container runs with UID/GID `1000:1000` and publishes
+the main Modbus listener on port `7112`.
+
+To use the dedicated TROVIS-VIEW listener, publish TCP port `7113` in Compose and select
+**Multi-Client Auto (recommended)** under **Proxy scheduling**. Save and restart the proxy
+to apply the settings. See the [Docker instructions for the dedicated port](docs/gateway/installation.md#optional-dedicated-port-for-trovis-view).
 
 **Docker Scout and CVE-2026-148636.** Scout reports this finding against Debian’s `perl`
 source package. Both Docker images for `1.2.5` (AMD64 and ARM64) contain `perl-base` from
@@ -141,9 +148,9 @@ trovis-gateway --listen-host 0.0.0.0 --listen-port 7112 \
 Open `http://127.0.0.1:8080/` for a native installation.
 
 Create a controller profile, test its transport connection, and activate it. The connection test
-opens only the configured transport; it sends no invented Modbus register request. Listener
-address and port are infrastructure settings supplied by environment variables or CLI arguments,
-not controller-profile fields.
+opens only the configured transport and sends no Modbus register request. Environment variables
+and CLI arguments provide the initial listener settings. The ports saved under **Proxy scheduling**
+apply to the entire proxy and take effect on restart.
 
 Profile data persists in the host directory `./data` and appears as `/data/config.json` in the
 Docker container with mode `0600`. A stored access key is masked in the API and UI and is not
