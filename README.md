@@ -2,6 +2,8 @@
 
 English | [Deutsch](README.de.md)
 
+**[TROVIS Modbus Proxy project website](https://macsobeck.github.io/trovis-proxy/)**
+
 The TROVIS Modbus Proxy is a self-hosted Modbus Proxy for reliable communication between Smart
 Home Applications (like e.g. SAMSON TROVIS-VIEW, Home Assistant, node-red etc.) and TROVIS heating
 controllers, including the SAMSON TROVIS 5573-1xxx series. It provides a stable Modbus TCP endpoint
