@@ -8,6 +8,8 @@ darunter Modelle der Baureihe SAMSON TROVIS 5573-1xxx. Er stellt den Anwendungen
 Modbus-TCP-Endpunkt bereit und verbindet sich über Modbus TCP, RTU-over-TCP oder Serial RTU
 mit dem Regler.
 
+Für die plattformübergreifende Überwachung und Konfiguration unterstützter SAMSON-TROVIS-Regler kann der [TROVIS MANAGER](https://macsobeck.github.io/trovis-manager/) über den Modbus Proxy verbunden werden.
+
 > **Neu in 1.2.6**
 >
 > - **TROVIS-VIEW-Automatik.** TROVIS-VIEW kann einen eigenen Modbus-TCP-Port (Standard `7113`)

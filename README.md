@@ -8,6 +8,8 @@ controllers, including the SAMSON TROVIS 5573-1xxx series. It provides a stable 
 for Smart Home Applications and connects to the controller through Modbus TCP, RTU-over-TCP, or
 Serial RTU.
 
+For cross-platform monitoring and configuration of supported SAMSON TROVIS controllers, connect [TROVIS MANAGER](https://macsobeck.github.io/trovis-manager/) through the Modbus Proxy.
+
 > **What’s new in 1.2.6**
 >
 > - **TROVIS-VIEW auto mode.** Give TROVIS-VIEW a dedicated Modbus TCP port (default `7113`)
