@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-site-verification" content="f1wmptzXTuBlXYtSg7bzVvOZ9Prlm4-f-XIuYalwwj4" />
+  <title>TROVIS Modbus Proxy – SAMSON heating controllers in smart homes</title>
+  <meta name="description" content="Open-source Modbus proxy for SAMSON TROVIS 5573, TROVIS-VIEW, Home Assistant and Node-RED. Modbus TCP, RTU-over-TCP and serial RTU with Docker support.">
+  <link rel="canonical" href="https://macsobeck.github.io/trovis-proxy/index.en.html">
+  <link rel="alternate" hreflang="en" href="https://macsobeck.github.io/trovis-proxy/index.en.html">
+  <link rel="alternate" hreflang="de" href="https://macsobeck.github.io/trovis-proxy/">
+  <link rel="alternate" hreflang="x-default" href="https://macsobeck.github.io/trovis-proxy/">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header>
+    <span class="brand">TROVIS MODBUS PROXY</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/macsobeck/trovis-proxy">GitHub</a>
+      <span class="language-switch" role="group" aria-label="Language">
+        <span lang="en" aria-current="page">English</span>
+        <span aria-hidden="true">|</span>
+        <a href="./" hreflang="de" lang="de">Deutsch</a>
+      </span>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <h1>TROVIS Modbus Proxy</h1>
+        <p class="lead">Reliable Modbus access to SAMSON TROVIS heating and district heating controllers for smart home applications.</p>
+        <p>The self-hosted open-source proxy connects TROVIS-VIEW, <a href="https://macsobeck.github.io/trovis-manager/index.en.html">TROVIS MANAGER</a>, Home Assistant and Node-RED to the controller. It supports Docker on Linux servers and NAS systems.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/macsobeck/trovis-proxy/blob/main/docs/gateway/installation.md">Installation guide</a>
+          <a class="button secondary" href="https://github.com/macsobeck/trovis-proxy/blob/main/README.md">Documentation</a>
+        </div>
+      </div>
+      <figure>
+        <img src="images/gateway-status.png" alt="TROVIS Modbus Proxy status dashboard with Modbus TCP clients, controller connection and request counters">
+        <figcaption>Proxy status dashboard with an example connection.</figcaption>
+      </figure>
+    </section>
+    <section class="details" aria-label="Features and connectivity">
+      <div>
+        <h2>Features</h2>
+        <ul>
+          <li>Coordinated multi-client access over Modbus TCP.</li>
+          <li>Automatic TROVIS-VIEW port with separate request scheduling.</li>
+          <li>Configurable timeouts, safe read retries and reconnections.</li>
+          <li>Browser-based administration with connection status and diagnostic counters.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Controller connection</h2>
+        <ul>
+          <li>Modbus TCP, transparent RTU-over-TCP or serial RTU.</li>
+          <li>Support for transparent TCP-to-RS485 adapters, such as USR adapters.</li>
+          <li>Controller-independent proxy with transparent forwarding of Modbus PDUs.</li>
+        </ul>
+        <p>The connection has been tested with SAMSON TROVIS 5573-1xxx. The Docker image is available as <a href="https://hub.docker.com/r/macsobeck/trovis-proxy">macsobeck/trovis-proxy</a>.</p>
+      </div>
+    </section>
+  </main>
+  <footer>Open Source · GPL-2.0-only · <a href="https://github.com/macsobeck/trovis-proxy">GitHub repository by macsobeck</a></footer>
+</body>
+</html>
