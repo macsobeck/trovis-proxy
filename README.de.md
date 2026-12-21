@@ -12,17 +12,16 @@ mit dem Regler.
 
 Für die plattformübergreifende Überwachung und Konfiguration unterstützter SAMSON-TROVIS-Regler kann der [TROVIS MANAGER](https://macsobeck.github.io/trovis-manager/) über den Modbus Proxy verbunden werden.
 
-> **Neu in 1.2.6**
+> **Neu in 1.2.7**
 >
-> - **TROVIS-VIEW-Automatik.** TROVIS-VIEW kann einen eigenen Modbus-TCP-Port (Standard `7113`)
->   mit einem Sequenzfenster von 0,80 s nutzen. Polling-Clients verwenden den Hauptport
->   (Standard `7112`) mit 0,20 s. Beide Ports teilen sich dieselbe Reglerverbindung.
->   Nach der Einrichtung des Auto-Modus können Sie TROVIS-VIEW verbinden, ohne jedes Mal
->   manuell zu einem Profil mit längerem Sequenzfenster zu wechseln.
-> - **Einklappbare Regler-Einstellungen.** Die **Anfragesteuerung im Proxy** steht direkt unter **Profil**.
->   Der Browser merkt sich, welche Bereiche eingeklappt sind.
+> - **Zuverlässigere Abfragen mit Home Assistant.** Der Proxy kann geprüfte RTU-Leseantworten
+>   mit wiederholt auftretenden unvollständigen Zusatzdaten nach einer Bestätigung über eine
+>   neue Verbindung verarbeiten. Widersprüchliche Antworten und unklare Schreibergebnisse
+>   werden weiterhin verworfen.
+> - **Einrichtung von Home Assistant.** Die FAQ erläutert die manuelle Modbus-TCP-Verbindung
+>   für die HACS-Integration SAMSON TROVIS 557x.
 >
-> Einzelheiten stehen im [Changelog zu 1.2.6](CHANGELOG.md#126---2026-12-12).
+> Einzelheiten stehen im [Changelog zu 1.2.7](CHANGELOG.md#127---2026-12-21).
 
 ```text
 Client-Anwendung → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → Regler
@@ -140,10 +139,16 @@ unter **Anfragesteuerung im Proxy** den Eintrag **Mehrere Clients automatisch (e
 Speichern Sie die Einstellungen und starten Sie den Proxy neu. Details stehen in der
 [Docker-Anleitung für den eigenen Port](docs/gateway/installation.de.md#optionaler-eigener-port-für-trovis-view).
 
-**Docker Scout und CVE-2026-148636.** Scout meldet den Befund für Debians Quellpaket
-`perl`. Beide Docker-Images für `1.2.5` (AMD64 und ARM64) enthalten `perl-base` aus
-diesem Quellpaket. Das betroffene Perl-Modul `CPAN::Meta::YAML` fehlt in beiden Images.
-[Debian Security Tracker](https://security-tracker.debian.org/tracker/CVE-2026-148636)
+**Docker Scout und Perl-Befunde.** Scout meldet CVE-2026-151128, CVE-2026-151129
+und CVE-2026-148636 für Debians Quellpaket `perl`. Beide veröffentlichten Images für
+1.2.6 (AMD64 und ARM64) enthalten `perl-base` aus diesem Quellpaket. Das von den beiden
+kritischen Schwachstellen betroffene Modul `Module::Load` und das von CVE-2026-148636
+betroffene Modul `CPAN::Meta::YAML` fehlen in beiden Images. Dies wurde am 18. Dezember
+2026 in den laufenden Containern überprüft.
+
+[Debian Security Tracker: CVE-2026-151128](https://security-tracker.debian.org/tracker/CVE-2026-151128) ·
+[CVE-2026-151129](https://security-tracker.debian.org/tracker/CVE-2026-151129) ·
+[CVE-2026-148636](https://security-tracker.debian.org/tracker/CVE-2026-148636)
 
 ### Native Python-Installation
 
@@ -217,6 +222,27 @@ TROVIS-VIEW, Home Assistant, Node-RED, TROVIS 55 Pro und weitere Anwendungen kö
 Wählen Sie in der Anwendung **Modbus TCP** und geben Sie die IP-Adresse oder den DNS-Namen des
 Proxy-Hosts sowie den Port **`7112`** ein. Den Transport vom Proxy zum Regler legen Sie separat
 im Reglerprofil fest.
+
+### Wie verbinde ich die HACS-Integration SAMSON TROVIS 557x in Home Assistant mit dem Proxy?
+
+Wählen Sie im Verbindungsdialog der
+[Home-Assistant-TROVIS-Integration](https://github.com/Tom-Bom-badil/samson_trovis_557x)
+im Auswahlmenü der Schnittstelle **Enter manually** (Manuell eingeben). Geben Sie die
+IPv4-Adresse des Proxys mit seinem Modbus-Port ein, zum Beispiel `192.168.1.40:7112`.
+Dieses Format wählt Modbus TCP. DNS-Namen funktionierten im getesteten Aufbau nicht
+zuverlässig. Verwenden Sie daher die IP-Adresse und die im Regler konfigurierte
+Modbus-Stationsadresse.
+
+Beim erneuten Öffnen des Konfigurationsdialogs kann die gespeicherte Adresse orange
+als **Unknown item** (Unbekannter Eintrag) markiert sein. Das Auswahlfeld von Home
+Assistant wechselt zurück zur Geräteliste, in der die manuell eingegebene Modbus-TCP-Adresse
+fehlen kann. Um die Konfiguration zu ändern, wählen Sie erneut **Enter manually**,
+geben Sie die Adresse ein und speichern Sie. Falls die Sensorwerte nicht mehr aktualisiert
+werden, prüfen Sie die Protokolle der Integration und den Verbindungsstatus des Proxys.
+
+Das Präfix `socket://` wählt RTU-over-TCP für den direkten Zugriff auf einen transparenten
+seriellen Ethernet-Adapter. Der Proxy verwendet unabhängig davon den im Reglerprofil
+eingestellten Transport.
 
 ### Können mehrere Anwendungen gleichzeitig auf denselben Regler zugreifen?
 

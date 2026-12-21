@@ -35,6 +35,14 @@ connection; a write that may already have reached the controller is never repeat
 RTU-over-TCP also checks for bytes already waiting before a request and after a complete reply.
 Either condition means the stream may be out of sync. The proxy discards that connection, including
 its receive buffer. The RTU response timeout covers the whole frame, including all TCP chunks.
+For standard reads, recovery can confirm a normal, CRC-valid response if two consecutive attempts
+on separate connections produce identical responses and identical incomplete trailers. The trailer
+must advertise a larger response size, contain no additional potential response for the unit or
+CRC-valid prefix, and be followed by a quiet interval. Both connections are discarded. A differing
+response resets confirmation. Complete competing frames and continuations of the trailer are
+rejected. Recovery uses the configured read retry budget and never applies to writes, exception
+responses, or unknown function codes. Repeated matching data provides additional evidence, but RTU cannot
+prove that the response belongs to a particular request if the adapter delivers stale data.
 After an error, the proxy drains unexpected input on the replacement connection and waits for a
 quiet interval before sending a new request. The client request deadline also covers this step.
 The RTU reply for a coil or register read carries neither its address nor a transaction ID. A single

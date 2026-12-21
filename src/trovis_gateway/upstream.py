@@ -17,6 +17,7 @@ from .protocol import (
     ModbusResponseError,
     PduKind,
     classify_pdu,
+    crc16,
     decode_rtu_adu,
     encode_rtu_adu,
     encode_tcp_adu,
@@ -39,12 +40,14 @@ class UpstreamRequestError(RuntimeError):
         timed_out: bool = False,
         retryable: bool = True,
         response_pdu: bytes | None = None,
+        read_confirmation: tuple[bytes, bytes] | None = None,
     ) -> None:
         super().__init__(message)
         self.sent = sent
         self.timed_out = timed_out
         self.retryable = retryable
         self.response_pdu = response_pdu
+        self.read_confirmation = read_confirmation
 
 
 class UpstreamBackend(ABC):
@@ -213,8 +216,25 @@ class RtuOverTcpBackend(UpstreamBackend):
             except ValueError as exc:
                 raise ModbusResponseError(str(exc)) from exc
             validate_response_pdu(pdu, response_pdu)
-            await _check_rtu_stream_boundary(self.reader, before_request=False)
+            trailing = await _check_rtu_stream_boundary(self.reader, before_request=False)
+            if trailing:
+                confirmation = await _rtu_read_confirmation(
+                    self.reader,
+                    pdu,
+                    response_pdu,
+                    self.profile.upstream_unit_id,
+                    trailing,
+                    max(self.profile.timing.connect_settle_delay_s, MIN_RTU_RECOVERY_QUIET_S),
+                )
+                raise UpstreamRequestError(
+                    f"unexpected RTU stream data after response ({len(trailing)} bytes)",
+                    sent=True,
+                    response_pdu=response_pdu,
+                    read_confirmation=confirmation,
+                )
             return response_pdu
+        except UpstreamRequestError:
+            raise
         except Exception as exc:
             raise UpstreamRequestError(
                 str(exc),
@@ -356,20 +376,58 @@ async def _check_rtu_stream_boundary(
     reader: asyncio.StreamReader,
     *,
     before_request: bool,
-) -> None:
+) -> bytes:
     # Allow ready socket callbacks to deliver their bytes, then check without
     # adding a fixed wait to every Modbus request.
     await asyncio.sleep(0)
     try:
         async with asyncio.timeout(0):
-            data = await reader.read(1)
+            data = await reader.read(1 if before_request else 4096)
     except TimeoutError:
-        return
-    if data:
-        phase = "before request" if before_request else "after response"
-        raise ModbusResponseError(f"unexpected RTU stream data {phase}")
+        return b""
     if before_request:
+        if data:
+            raise ModbusResponseError("unexpected RTU stream data before request")
         raise ConnectionError("RTU connection closed before request")
+    return data
+
+
+async def _rtu_read_confirmation(
+    reader: asyncio.StreamReader,
+    request_pdu: bytes,
+    response_pdu: bytes,
+    unit_id: int,
+    trailing: bytes,
+    quiet_s: float,
+) -> tuple[bytes, bytes] | None:
+    """Retain evidence for a retry only for a normal read with an incomplete trailer."""
+    if classify_pdu(request_pdu) != PduKind.READ or response_pdu[0] != request_pdu[0]:
+        return None
+    # The first response has already passed CRC, unit, function and byte-count validation.
+    # Only consider trailers longer than that response which declare an even larger byte
+    # count. A competing reply or exception, even within the trailer, remains ambiguous.
+    if (
+        len(trailing) <= len(response_pdu) + 3
+        or trailing[:2] != bytes((unit_id, request_pdu[0]))
+        or trailing[2] <= response_pdu[1]
+        or len(trailing) >= trailing[2] + 5
+        or unit_id in trailing[1:]
+    ):
+        return None
+    # Reject any CRC-valid prefix regardless of the advertised byte count.
+    if any(
+        crc16(trailing[:end - 2]) == int.from_bytes(trailing[end - 2:end], "little")
+        for end in range(5, len(trailing) + 1)
+    ):
+        return None
+    # TCP may have delivered the beginning of a longer, valid frame. Require a quiet
+    # interval before considering it incomplete. Continued data or EOF invalidates it.
+    try:
+        async with asyncio.timeout(quiet_s):
+            await reader.read(1)
+    except TimeoutError:
+        return response_pdu, trailing
+    return None
 
 
 async def _read_rtu_response(
@@ -657,6 +715,7 @@ class UpstreamRouter:
         max_retries = profile.retry.read_retries if kind == PduKind.READ else 0
         if kind == PduKind.WRITE:
             max_retries = profile.retry.write_retries
+        previous_confirmation: tuple[bytes, bytes] | None = None
         for attempt in range(max_retries + 1):
             started: float | None = None
             try:
@@ -710,6 +769,24 @@ class UpstreamRouter:
                 )
                 self._fail_backend(profile)
                 await self.close()
+                # The next attempt has a new TCP connection, resynchronizes before sending,
+                # and repeats this exact read while the router still owns the request lock.
+                confirmation = exc.read_confirmation
+                if (
+                    kind == PduKind.READ
+                    and confirmation is not None
+                    and confirmation == previous_confirmation
+                ):
+                    response, _ = confirmation
+                    self._last_request_at = monotonic()
+                    logger.warning(
+                        "Confirmed repeated read response after identical incomplete RTU trailers"
+                        " on separate connections (function 0x%02X, transaction %d)",
+                        pdu[0],
+                        transaction_id,
+                    )
+                    return response
+                previous_confirmation = confirmation
                 can_retry_read = (
                     kind == PduKind.READ and exc.retryable and attempt < max_retries
                 )

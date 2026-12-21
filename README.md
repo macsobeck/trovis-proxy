@@ -12,17 +12,15 @@ Serial RTU.
 
 For cross-platform monitoring and configuration of supported SAMSON TROVIS controllers, connect [TROVIS MANAGER](https://macsobeck.github.io/trovis-manager/) through the Modbus Proxy.
 
-> **What’s new in 1.2.6**
+> **What’s new in 1.2.7**
 >
-> - **TROVIS-VIEW auto mode.** Give TROVIS-VIEW a dedicated Modbus TCP port (default `7113`)
->   with a 0.80 s sequence window. Polling clients use the main port (default `7112`)
->   with a 0.20 s window. Both ports share the same controller connection.
->   Once Auto mode is configured, you can connect with TROVIS-VIEW without manually switching
->   to a profile with a longer sequence window each time.
-> - **Collapsible controller settings.** **Proxy scheduling** sits below **Profile**.
->   The browser remembers which sections are collapsed.
+> - **Improved Home Assistant polling reliability.** The proxy can recover a validated RTU read
+>   followed by repeatable incomplete trailing data, using confirmation on a fresh connection.
+>   Conflicting replies and ambiguous write results remain rejected.
+> - **Home Assistant setup.** The FAQ explains how to configure the SAMSON TROVIS 557x HACS
+>   integration using a manual Modbus TCP address.
 >
-> See the [1.2.6 changelog](CHANGELOG.md#126---2026-12-12) for details.
+> See the [1.2.7 changelog](CHANGELOG.md#127---2026-12-21) for details.
 
 ```text
 Client application → Modbus TCP → TROVIS Modbus Proxy → Modbus TCP / RTU-over-TCP / Serial RTU → controller
@@ -130,10 +128,16 @@ To use the dedicated TROVIS-VIEW listener, publish TCP port `7113` in Compose an
 **Multi-Client Auto (recommended)** under **Proxy scheduling**. Save and restart the proxy
 to apply the settings. See the [Docker instructions for the dedicated port](docs/gateway/installation.md#optional-dedicated-port-for-trovis-view).
 
-**Docker Scout and CVE-2026-148636.** Scout reports this finding against Debian’s `perl`
-source package. Both Docker images for `1.2.5` (AMD64 and ARM64) contain `perl-base` from
-that source package. The affected Perl module `CPAN::Meta::YAML` is absent from both images.
-[Debian security tracker](https://security-tracker.debian.org/tracker/CVE-2026-148636)
+**Docker Scout and Perl findings.** Scout reports CVE-2026-151128, CVE-2026-151129
+and CVE-2026-148636 against Debian's `perl` source package. Both published 1.2.6 images
+(AMD64 and ARM64) contain `perl-base` from that source package. The Perl module
+`Module::Load` affected by the two critical CVEs and the module `CPAN::Meta::YAML`
+affected by CVE-2026-148636 are absent from both images. This was verified in the
+runtime containers on December 18, 2026.
+
+[Debian security tracker: CVE-2026-151128](https://security-tracker.debian.org/tracker/CVE-2026-151128) ·
+[CVE-2026-151129](https://security-tracker.debian.org/tracker/CVE-2026-151129) ·
+[CVE-2026-148636](https://security-tracker.debian.org/tracker/CVE-2026-148636)
 
 ### Native Python
 
@@ -202,6 +206,25 @@ through **Modbus TCP** when they support this connection mode.
 Select **Modbus TCP** in the application and enter the proxy host's IP address or DNS name and port
 **`7112`**. Choose the transport from the proxy to the controller separately in the controller
 profile.
+
+### How do I connect the SAMSON TROVIS 557x HACS integration in Home Assistant?
+
+In the connection dialog of the
+[Home Assistant TROVIS integration](https://github.com/Tom-Bom-badil/samson_trovis_557x),
+select **Enter manually** in the interface dropdown. Enter the proxy's IPv4 address and
+its Modbus port, for example `192.168.1.40:7112`. This format selects native Modbus TCP.
+DNS names failed in the tested setup, so use the IP address. Use the unit ID configured
+on your controller.
+
+When reopening the configuration dialog, the saved address may be highlighted in orange
+as **Unknown item**. Home Assistant's serial-port selector returns to its device list,
+where a manually entered Modbus TCP address may be absent. To change the configuration,
+select **Enter manually** again, re-enter the address, and submit. If sensor values stop
+updating, check the integration's logs and the proxy's connection status.
+
+The `socket://` prefix selects RTU-over-TCP, which is intended for direct access to
+a transparent serial-to-Ethernet adapter. The proxy uses its configured controller
+transport independently.
 
 ### Can multiple applications access the same controller at the same time?
 

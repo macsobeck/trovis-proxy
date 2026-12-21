@@ -485,6 +485,119 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.metrics.snapshot()["retries"], 1)
         self.assertEqual(self.metrics.snapshot()["reconnects"], 1)
 
+    async def test_rtu_incomplete_read_trailer_confirmed_after_reconnect(self) -> None:
+        # Reproduce the actual FC01 exchange recorded on the adapter's TCP socket.
+        request = bytes.fromhex("0100000009")
+        expected = bytes.fromhex("01020400")
+        captured = bytes.fromhex("f7010204007329f7010f080000000000000000002e03")
+        following = bytes.fromhex("03000c0001")
+        connections: list[list[bytes]] = []
+        first_reply = asyncio.Event()
+
+        async def controller(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            requests: list[bytes] = []
+            connections.append(requests)
+            while True:
+                pdu = decode_rtu_adu(await reader.readexactly(8), 247)
+                requests.append(pdu)
+                if pdu == request:
+                    writer.write(captured)
+                    first_reply.set()
+                else:
+                    writer.write(encode_rtu_adu(247, bytes.fromhex("03020198")))
+                await writer.drain()
+
+        await self.start_rtu_controller(controller, upstream_unit_id=247)
+        async with asyncio.TaskGroup() as clients:
+            first = clients.create_task(self.request(request))
+            await asyncio.wait_for(first_reply.wait(), 1)
+            second = clients.create_task(self.request(following))
+        self.assertEqual(first.result().pdu, expected)
+        self.assertEqual(second.result().pdu, bytes.fromhex("03020198"))
+        self.assertEqual(self.metrics.snapshot()["retries"], 1)
+        self.assertEqual(self.metrics.snapshot()["reconnects"], 2)
+        # Neither contaminated connection may carry a subsequent request.
+        self.assertEqual(connections, [[request], [request], [following]])
+
+    async def test_rtu_read_confirmation_rejects_conflicting_or_unconfirmed_replies(self) -> None:
+        unit = 247
+        normal = encode_rtu_adu(unit, bytes.fromhex("01020400"))
+        changed = encode_rtu_adu(unit, bytes.fromhex("01020500"))
+        trailer = bytes.fromhex("f7010f080000000000000000002e03")
+        full_trailer = encode_rtu_adu(unit, bytes((1, 15)) + bytes(15))
+        # Each pair represents the original attempt and its only retry. Split parts are
+        # sent within the quiet interval and must invalidate incomplete-trailer evidence.
+        cases = [
+            ((normal + trailer, b""), (changed + trailer, b"")),
+            ((normal + trailer, b""), (normal + trailer[:-1] + b"\x04", b"")),
+            ((normal + changed, b""), (normal + changed, b"")),
+            ((normal + encode_rtu_adu(unit, b"\x81\x01"), b""),) * 2,
+            ((normal + full_trailer[:15], full_trailer[15:]),) * 2,
+        ]
+        requests: list[bytes] = []
+        attempts: dict[bytes, int] = {}
+
+        async def controller(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            while True:
+                pdu = decode_rtu_adu(await reader.readexactly(8), unit)
+                requests.append(pdu)
+                index = int.from_bytes(pdu[1:3], "big")
+                attempt = attempts.get(pdu, 0)
+                attempts[pdu] = attempt + 1
+                head, rest = cases[index][attempt]
+                writer.write(head)
+                await writer.drain()
+                if rest:
+                    await asyncio.sleep(0.005)
+                    writer.write(rest)
+                    await writer.drain()
+
+        await self.start_rtu_controller(controller, upstream_unit_id=unit)
+        for index in range(len(cases)):
+            pdu = bytes((1, 0, index, 0, 9))
+            with self.subTest(case=index):
+                self.assertEqual((await self.request(pdu)).pdu, bytes.fromhex("810b"))
+                self.assertEqual(attempts[pdu], 2)
+        self.assertEqual(len(requests), 2 * len(cases))
+
+    async def test_rtu_register_response_with_valid_trailing_exception_is_rejected(self) -> None:
+        # The isolated USR capture also included this valid register reply and a valid
+        # exception frame. Repeating the pair does not make the result unambiguous.
+        request = bytes.fromhex("0300290001")
+        captured = bytes.fromhex("f703027fff1021f7830160c2")
+        received: list[bytes] = []
+
+        async def controller(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            pdu = decode_rtu_adu(await reader.readexactly(8), 247)
+            received.append(pdu)
+            writer.write(captured)
+            await writer.drain()
+            await reader.read()
+
+        await self.start_rtu_controller(controller, upstream_unit_id=247)
+        self.assertEqual((await self.request(request)).pdu, bytes.fromhex("830b"))
+        self.assertEqual(received, [request, request])
+
+    async def test_rtu_read_confirmation_is_scoped_to_one_request(self) -> None:
+        received: list[bytes] = []
+        captured = bytes.fromhex("f7010204007329f7010f080000000000000000002e03")
+
+        async def controller(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            request = decode_rtu_adu(await reader.readexactly(8), 247)
+            received.append(request)
+            writer.write(captured)
+            await writer.drain()
+            await reader.read()
+
+        await self.start_rtu_controller(
+            controller, upstream_unit_id=247, retry={"read_retries": 0, "write_retries": 0}
+        )
+        request = bytes.fromhex("0100000009")
+        for _ in range(2):
+            self.assertEqual((await self.request(request)).pdu, bytes.fromhex("810b"))
+        self.assertEqual(received, [request, request])
+        self.assertEqual(self.metrics.snapshot()["retries"], 0)
+
     async def test_idle_coil_reply_is_not_reused_for_a_different_coil(self) -> None:
         inject = asyncio.Event()
         injected = asyncio.Event()

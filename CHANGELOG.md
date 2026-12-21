@@ -7,6 +7,20 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-12-21
+
+### Fixed
+
+- Recover standard RTU-over-TCP reads when a validated response is followed by repeatable,
+  incomplete trailing data. Confirm identical response and trailer bytes on a fresh upstream
+  connection after a quiet interval, within the configured read retry budget. Discard both
+  contaminated connections. Conflicting complete responses, continued frames and ambiguous
+  writes remain subject to strict rejection.
+- Address periodic polling failures observed with the SAMSON TROVIS 557x Home Assistant
+  integration. The underlying extra bytes were reproduced with the proxy stopped on a
+  TROVIS 5573-1 running firmware 3.11 and a USR-TCP232-E2 adapter.
+- Document manual Modbus TCP setup for the Home Assistant integration in both README FAQs.
+
 ## [1.2.6] - 2026-12-12
 
 ### Added
@@ -188,7 +202,8 @@ semantic versioning.
 - Hardened the runtime image by upgrading operating-system packages, updating and removing the
   build-time package installer, and running the service as an unprivileged user.
 
-[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.6...HEAD
+[Unreleased]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.7...HEAD
+[1.2.7]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.6...v1.2.7
 [1.2.6]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/macsobeck/trovis-proxy/compare/v1.2.3...v1.2.4

@@ -135,6 +135,10 @@ After an RTU-over-TCP error, the proxy observes **Pre-reconnect delay** before o
 connection. It then waits for a quiet interval equal to **Post-connect delay** (at least
 50 ms), discarding any incoming bytes and restarting that interval. The total timeout bounds this
 recovery even if the adapter keeps sending data. Successful exchanges need no recovery wait.
+If a normal read reply includes an incomplete trailer with a different advertised response size,
+the proxy requires matching results on two consecutive attempts with independent connections and
+quiet intervals before returning the confirmed read. Other ambiguous responses are rejected.
+See [Protocol Safety](protocol-safety.md) for the conditions and limitations.
 
 Infrastructure settings are deliberately separate:
 

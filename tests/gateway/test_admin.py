@@ -92,7 +92,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         _, status_body = await self.fetch("/api/status")
         self.assertNotIn("secret-value", status_body)
         status_document = json.loads(status_body)
-        self.assertEqual(status_document["version"], "1.2.6")
+        self.assertEqual(status_document["version"], "1.2.7")
         self.assertIsNone(status_document["trovis_view_listener"])
 
     async def test_status_reports_enabled_trovis_view_listener_separately(self) -> None:
@@ -257,7 +257,7 @@ class AdminTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<h2>Modbus Proxy</h2>', html)
         self.assertNotIn('<h2>Gateway</h2>', html)
         self.assertIn("Design by macsobeck", html)
-        self.assertIn('<span id="release-version">1.2.6</span>', html)
+        self.assertIn('<span id="release-version">1.2.7</span>', html)
         self.assertIn("Main Modbus listener", html)
         self.assertNotIn('id="trovis-view-auto-status"', html)
         self.assertIn('class="brand-mark" aria-hidden="true">TP</span>', html)
